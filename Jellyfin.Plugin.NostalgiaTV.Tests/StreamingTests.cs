@@ -104,6 +104,30 @@ public class StreamingTests
         Assert.Contains("[framed][3:v]", Filter(new FileInput("a.mkv", TimeSpan.Zero, null)));
     }
 
+    [Fact]
+    public void Menu_options_change_one_thing_and_show_the_new_state()
+    {
+        var look = new DeviceLook(Crt: true, Curvature: true, Vignette: true, Intensity: 20, Density: 2, Banner: true);
+        DeviceLook? Pick(DeviceLook from, string title) => PlayerMenu.Options(from).Single(option => option.Title.StartsWith(title, StringComparison.Ordinal)).Apply(from);
+
+        Assert.Equal(look with { Intensity = 30 }, Pick(look, "CRT: líneas más oscuras"));
+        Assert.Equal(look with { Curvature = false }, Pick(look, "CRT: quitar curvatura"));
+        Assert.Null(Pick(look, "Restablecer"));
+
+        var off = Pick(look, "CRT: apagar")!;
+        Assert.Null(off.ToPicture().Crt);
+        Assert.Equal(look, Pick(off, "CRT: encender"));
+        Assert.DoesNotContain(PlayerMenu.Options(look with { Intensity = 100 }), option => option.Title.Contains("más oscuras"));
+    }
+
+    [Fact]
+    public void Menu_options_are_shown_without_language_or_codec()
+    {
+        var look = new DeviceLook(true, true, true, 20, 2, true);
+
+        Assert.All(PlayerMenu.Options(look), option => Assert.Equal(option.Title, PlayerMenu.ToTrack(option.Title, 1000).DisplayTitle));
+    }
+
     private static byte[] Packets(params byte[] counters) => counters.SelectMany(counter =>
     {
         var packet = new byte[188];

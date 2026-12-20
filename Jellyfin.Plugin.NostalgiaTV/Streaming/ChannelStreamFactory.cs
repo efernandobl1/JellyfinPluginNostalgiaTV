@@ -29,6 +29,7 @@ public sealed class ChannelStreamFactory(
     IServerConfigurationManager serverConfiguration,
     IServerApplicationHost applicationHost,
     IHttpContextAccessor httpContext,
+    PlayerMenu menu,
     ILogger<ChannelStream> logger)
 {
     internal string FfmpegPath => mediaEncoder.EncoderPath;
@@ -41,16 +42,14 @@ public sealed class ChannelStreamFactory(
     /// </summary>
     internal PictureLook LookForCurrentApp()
     {
-        var client = httpContext.HttpContext?.User.FindFirst("Jellyfin-Client")?.Value;
-        var settings = Plugin.Instance.Configuration;
-        if (client == "Jellyfin Web")
-        {
-            return new PictureLook(null, false);
-        }
-
-        var crt = new CrtLook(settings.CrtCurvature, settings.CrtVignette, Math.Clamp(settings.CrtIntensity, 0, 100), Math.Clamp(settings.CrtDensity, 1, 10));
-        return new PictureLook(settings.CrtInApps ? crt : null, settings.BannerInApps);
+        var device = httpContext.HttpContext is { } context ? AppDevice(context) : string.Empty;
+        return device is null ? new PictureLook(null, false) : menu.LookOf(device).ToPicture();
     }
+
+    /// <summary>Identifies the device that makes a request; null if it uses the web client.</summary>
+    internal static string? AppDevice(HttpContext context) => context.User.FindFirst("Jellyfin-Client")?.Value == "Jellyfin Web"
+        ? null
+        : context.User.FindFirst("Jellyfin-DeviceId")?.Value ?? string.Empty;
 
     /// <summary>Jellyfin keeps one open stream per source id, so every look needs its own.</summary>
     internal static string SourceId(Guid channelId, PictureLook look) =>

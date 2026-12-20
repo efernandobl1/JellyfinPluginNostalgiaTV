@@ -13,7 +13,7 @@ if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar.' }
 $version = $settings.Project.PropertyGroup.Version
 $targetAbi = $settings.Project.PropertyGroup.JellyfinVersion + '.0'
 $timestamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-$changelog = 'Imagen CRT y horarios tambien en Android TV, movil y otras apps, dibujados en el video.'
+$changelog = 'Imagen CRT y franja de horarios configurables desde el menu de subtitulos (CC) del reproductor, en cada dispositivo.'
 if (-not $BaseUrl) { $BaseUrl = "https://github.com/efernandobl1/JellyfinPluginNostalgiaTV/releases/download/v$version" }
 $plugin = [ordered]@{
     guid = '7c1f0f0e-6c0b-4d0a-9a5e-2b7f4e3d9c15'

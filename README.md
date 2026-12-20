@@ -23,9 +23,9 @@ Funciona con Jellyfin **10.11.x**; probado en 10.11.11 sobre Windows, con la web
 Descarga el zip de la [última versión](https://github.com/efernandobl1/JellyfinPluginNostalgiaTV/releases/latest) y, en su carpeta:
 
 ```bash
-sudo mkdir -p /var/lib/jellyfin/plugins/NostalgiaTV_0.4.0.0
-sudo unzip -o nostalgiatv_0.4.0.0.zip -d /var/lib/jellyfin/plugins/NostalgiaTV_0.4.0.0
-sudo chown -R jellyfin:jellyfin /var/lib/jellyfin/plugins/NostalgiaTV_0.4.0.0
+sudo mkdir -p /var/lib/jellyfin/plugins/NostalgiaTV_0.5.0.0
+sudo unzip -o nostalgiatv_0.5.0.0.zip -d /var/lib/jellyfin/plugins/NostalgiaTV_0.5.0.0
+sudo chown -R jellyfin:jellyfin /var/lib/jellyfin/plugins/NostalgiaTV_0.5.0.0
 sudo systemctl restart jellyfin
 ```
 
@@ -33,7 +33,7 @@ Con Docker, la carpeta es `plugins` dentro del volumen `/config`.
 
 ### A mano, en Windows
 
-Con Jellyfin detenido, descomprime el zip en `%LOCALAPPDATA%\jellyfin\plugins\NostalgiaTV_0.4.0.0`, o en la carpeta
+Con Jellyfin detenido, descomprime el zip en `%LOCALAPPDATA%\jellyfin\plugins\NostalgiaTV_0.5.0.0`, o en la carpeta
 `plugins` de los datos del servidor si elegiste otra.
 
 Después, abre **Panel de control → NostalgiaTV**.
@@ -83,11 +83,17 @@ propia no admiten botones de un plugin, así que reciben ambas cosas dibujadas e
 - **Horarios:** al sintonizar y al empezar cada programa, una franja muestra unos segundos qué hay ahora y qué sigue.
 - **Imagen CRT:** las mismas líneas, curvatura y bordes oscuros, sin la animación.
 
-Se ajustan o apagan para todas esas apps en la página del plugin, y el cambio se ve al volver a sintonizar.
+**Para cambiarlos sin salir del canal**, abre el menú de subtítulos del reproductor (botón **CC**): ahí están encender o
+apagar el CRT, la intensidad y separación de las líneas, la curvatura, los bordes y la franja de horarios. El canal se
+corta un momento y vuelve con el cambio. Cada dispositivo recuerda lo suyo; "Restablecer" vuelve a los valores iniciales,
+que se eligen en la página del plugin. La opción "Ninguno" del menú no cambia nada.
+
+Está probado en Android TV. Otras apps muestran el mismo menú si permiten elegir subtítulos en vivo.
 
 La app de Android TV trae además su propia guía sobre el video: pulsa OK y elige el botón con forma de lista, junto a pausa.
 
-Un canal visto a la vez en la web y en una app usa dos codificaciones, una por cada imagen.
+Los espectadores de un canal que eligen imágenes distintas, o que lo ven en la web y en una app, usan una codificación
+por cada imagen.
 
 ## Compartir canales
 
