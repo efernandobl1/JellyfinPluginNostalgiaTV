@@ -1,0 +1,450 @@
+{
+  "Format": "nostalgiatv-channels",
+  "Version": 1,
+  "Channels": [
+    {
+      "Name": "Cartoon Network City",
+      "Number": 1,
+      "Enabled": true,
+      "Logo": "",
+      "History": "La etapa City presentó a Cartoon Network como una ciudad donde convivían los personajes de todas sus series. Nació en Estados Unidos en junio de 2004 y llegó a Latinoamérica en enero de 2005, con cortinillas en las que los personajes se cruzaban por la calle entre programa y programa.",
+      "StartDate": "2005-01",
+      "EndDate": "",
+      "AudioPreference": "latino, spa",
+      "Series": [
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Johnny Bravo",
+          "OriginalTitle": "Johnny Bravo",
+          "Year": 1997,
+          "Tvdb": "76201",
+          "Tmdb": "2405",
+          "Imdb": "tt0118360"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "KND: Los Chicos del Barrio",
+          "OriginalTitle": "Codename: Kids Next Door",
+          "Year": 2002,
+          "Tvdb": "71685",
+          "Tmdb": "2660",
+          "Imdb": "tt0312109"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "El Laboratorio de Dexter",
+          "OriginalTitle": "Dexter's Laboratory",
+          "Year": 1996,
+          "Tvdb": "77992",
+          "Tmdb": "4229",
+          "Imdb": "tt0115157"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Las Chicas Superpoderosas",
+          "OriginalTitle": "The Powerpuff Girls",
+          "Year": 1998,
+          "Tvdb": "76200",
+          "Tmdb": "607",
+          "Imdb": "tt0175058"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Coraje, el Perro Cobarde",
+          "OriginalTitle": "Courage the Cowardly Dog",
+          "Year": 1999,
+          "Tvdb": "77435",
+          "Tmdb": "2085",
+          "Imdb": "tt0220880"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "La Vaca y el Pollito",
+          "OriginalTitle": "Cow and Chicken",
+          "Year": 1997,
+          "Tvdb": "76196",
+          "Tmdb": "3611",
+          "Imdb": "tt0118289"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Ed, Edd y Eddy",
+          "OriginalTitle": "Ed, Edd n Eddy",
+          "Year": 1999,
+          "Tvdb": "77466",
+          "Tmdb": "606",
+          "Imdb": "tt0184111"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Mansión Foster para Amigos Imaginarios",
+          "OriginalTitle": "Foster's Home for Imaginary Friends",
+          "Year": 2004,
+          "Tvdb": "79323",
+          "Tmdb": "1720",
+          "Imdb": "tt0419326"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Las Sombrías Aventuras de Billy y Mandy",
+          "OriginalTitle": "The Grim Adventures of Billy & Mandy",
+          "Year": 2001,
+          "Tvdb": null,
+          "Tmdb": "897",
+          "Imdb": "tt0292800"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Malo con Carne",
+          "OriginalTitle": "Evil Con Carne",
+          "Year": 2003,
+          "Tvdb": "72809",
+          "Tmdb": "4246",
+          "Imdb": "tt0419322"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Hi Hi Puffy AmiYumi",
+          "OriginalTitle": "Hi Hi Puffy AmiYumi",
+          "Year": 2004,
+          "Tvdb": "75159",
+          "Tmdb": "255",
+          "Imdb": "tt0407398"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Duck Dodgers",
+          "OriginalTitle": "Duck Dodgers",
+          "Year": 2003,
+          "Tvdb": "72269",
+          "Tmdb": "216",
+          "Imdb": "tt0376390"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Los Jóvenes Titanes",
+          "OriginalTitle": "Teen Titans",
+          "Year": 2003,
+          "Tvdb": "71503",
+          "Tmdb": "604",
+          "Imdb": "tt0343314"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Duelo Xiaolin",
+          "OriginalTitle": "Xiaolin Showdown",
+          "Year": 2003,
+          "Tvdb": "72245",
+          "Tmdb": "679",
+          "Imdb": "tt0386993"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Mascotas Extraterrestres",
+          "OriginalTitle": "Pet Alien",
+          "Year": 2005,
+          "Tvdb": "74917",
+          "Tmdb": "1717",
+          "Imdb": "tt0453434"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Betty Atómica",
+          "OriginalTitle": "Atomic Betty",
+          "Year": 2004,
+          "Tvdb": "251589",
+          "Tmdb": "2030",
+          "Imdb": "tt0424603"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Ozzy y Drix",
+          "OriginalTitle": "Ozzy & Drix",
+          "Year": 2002,
+          "Tvdb": "70784",
+          "Tmdb": "4684",
+          "Imdb": "tt0306371"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Corneil y Bernie",
+          "OriginalTitle": "Corneil & Bernie",
+          "Year": 2003,
+          "Tvdb": "280861",
+          "Tmdb": "15162",
+          "Imdb": "tt0446208"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "IncludeSpecials": true,
+          "Name": "El Club Winx",
+          "OriginalTitle": "Winx Club",
+          "Year": 2004,
+          "Tvdb": "74256",
+          "Tmdb": "1848",
+          "Imdb": "tt0421482"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Mi Padre el Rockero",
+          "OriginalTitle": "My Dad the Rock Star",
+          "Year": 2003,
+          "Tvdb": "73270",
+          "Tmdb": "1643",
+          "Imdb": "tt0388625"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Krypto, el Superperro",
+          "OriginalTitle": "Krypto the Superdog",
+          "Year": 2005,
+          "Tvdb": "74603",
+          "Tmdb": "1453",
+          "Imdb": "tt0437018"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "¡Mucha Lucha!",
+          "OriginalTitle": "¡Mucha Lucha!",
+          "Year": 2002,
+          "Tvdb": "106951",
+          "Tmdb": "288",
+          "Imdb": "tt0353115"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "¿Qué Hay de Nuevo, Scooby-Doo?",
+          "OriginalTitle": "What's New, Scooby-Doo?",
+          "Year": 2002,
+          "Tvdb": "80119",
+          "Tmdb": "652",
+          "Imdb": "tt0306274"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Las Aventuras de Jackie Chan",
+          "OriginalTitle": "Jackie Chan Adventures",
+          "Year": 2000,
+          "Tvdb": "76711",
+          "Tmdb": "240",
+          "Imdb": "tt0259141"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Static Shock",
+          "OriginalTitle": "Static Shock",
+          "Year": 2000,
+          "Tvdb": "79067",
+          "Tmdb": "1487",
+          "Imdb": "tt0247729"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Liga de la Justicia Ilimitada",
+          "OriginalTitle": "Justice League Unlimited",
+          "Year": 2004,
+          "Tvdb": null,
+          "Tmdb": "84200",
+          "Imdb": "tt6025022"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "X-Men: Evolución",
+          "OriginalTitle": "X-Men: Evolution",
+          "Year": 2000,
+          "Tvdb": "71168",
+          "Tmdb": "668",
+          "Imdb": "tt0247827"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "IncludeSpecials": true,
+          "Name": "Pokémon",
+          "OriginalTitle": "Pokémon",
+          "Year": 1997,
+          "Tvdb": "76703",
+          "Tmdb": "60572",
+          "Imdb": "tt0168366"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "El Lagartijo de Ned",
+          "OriginalTitle": "Ned's Newt",
+          "Year": 1997,
+          "Tvdb": "77024",
+          "Tmdb": "6361",
+          "Imdb": "tt0163952"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "IncludeSpecials": true,
+          "Name": "Samurai Jack",
+          "OriginalTitle": "Samurai Jack",
+          "Year": 2001,
+          "Tvdb": "75164",
+          "Tmdb": "2723",
+          "Imdb": "tt0278238"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Campamento Lazlo",
+          "OriginalTitle": "Camp Lazlo",
+          "Year": 2005,
+          "Tvdb": "74816",
+          "Tmdb": "557",
+          "Imdb": "tt0419315"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "La Vida y Obra de Juniper Lee",
+          "OriginalTitle": "The Life and Times of Juniper Lee",
+          "Year": 2005,
+          "Tvdb": "76044",
+          "Tmdb": "446",
+          "Imdb": "tt0419348"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Loonatics",
+          "OriginalTitle": "Loonatics Unleashed",
+          "Year": 2005,
+          "Tvdb": "75815",
+          "Tmdb": "1977",
+          "Imdb": "tt0476918"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Ben 10",
+          "OriginalTitle": "Ben 10",
+          "Year": 2005,
+          "Tvdb": "79567",
+          "Tmdb": "4686",
+          "Imdb": "tt0760437"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "IncludeSpecials": true,
+          "Name": "Johnny Test",
+          "OriginalTitle": "Johnny Test",
+          "Year": 2005,
+          "Tvdb": "134991",
+          "Tmdb": "1769",
+          "Imdb": "tt0454349"
+        },
+        {
+          "IncludeEpisodes": true,
+          "Seasons": [],
+          "IncludeSpecials": true,
+          "Name": "Robotboy",
+          "OriginalTitle": "Robotboy",
+          "Year": 2005,
+          "Tvdb": "264087",
+          "Tmdb": "1534",
+          "Imdb": "tt0482870"
+        }
+      ],
+      "Movies": [],
+      "SpecialsPerDay": 2,
+      "MoviesPerDay": 1,
+      "SpecialsPerWeek": 0,
+      "SpecialsPerSeriesPerDay": 2,
+      "SpecialsRestDays": 14,
+      "MoviesPerWeek": 3,
+      "MoviesPerSeriesPerDay": 1,
+      "MoviesRestDays": 14,
+      "NoRepeatHours": 24,
+      "SeasonalPrograms": true
+    }
+  ]
+}

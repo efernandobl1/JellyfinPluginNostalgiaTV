@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Jellyfin.Plugin.NostalgiaTV.Tests/Jellyfin.Plugin.NostalgiaTV.Tests.csproj" />
+  <Project Path="Jellyfin.Plugin.NostalgiaTV/Jellyfin.Plugin.NostalgiaTV.csproj" />
+</Solution>

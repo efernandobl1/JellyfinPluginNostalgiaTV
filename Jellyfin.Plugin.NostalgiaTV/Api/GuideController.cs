@@ -1,0 +1,61 @@
+using Jellyfin.Plugin.NostalgiaTV.LiveTv;
+using Jellyfin.Plugin.NostalgiaTV.Scheduling;
+using MediaBrowser.Common.Api;
+using MediaBrowser.Controller.Entities.TV;
+using MediaBrowser.Controller.Library;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Jellyfin.Plugin.NostalgiaTV.Api;
+
+public sealed record GuideProgram(
+    DateTime StartUtc, DateTime EndUtc, string Kind, Guid ItemId, string Title, int? Season, int? Episode, string? EpisodeTitle)
+{
+    public static GuideProgram From(ScheduledProgram program, ILibraryManager libraryManager)
+    {
+        var item = libraryManager.GetItemById(program.ItemId);
+        var episode = item as Episode;
+        return new GuideProgram(
+            program.StartUtc,
+            program.EndUtc,
+            program.Kind.ToString(),
+            program.ItemId,
+            episode?.SeriesName ?? item?.Name ?? string.Empty,
+            episode?.ParentIndexNumber,
+            episode?.IndexNumber,
+            episode?.Name);
+    }
+}
+
+/// <param name="ItemId">The channel in Jellyfin's Live TV; null until the guide has been refreshed.</param>
+public sealed record GuideChannel(Guid Id, Guid? ItemId, int Number, string Name, string History, string StartDate, string EndDate, List<GuideProgram> Programs);
+
+/// <summary>What every channel airs, for the schedule shown over the player.</summary>
+[ApiController]
+[Authorize(Policy = Policies.LiveTvAccess)]
+[Route("NostalgiaTV/Guide")]
+public sealed class GuideController(ScheduleService schedules, ILibraryManager libraryManager) : ControllerBase
+{
+    private static readonly TimeSpan MaximumRange = TimeSpan.FromDays(2);
+
+    [HttpGet]
+    public ActionResult<List<GuideChannel>> Get([FromQuery] DateTimeOffset start, [FromQuery] DateTimeOffset end)
+    {
+        if (end <= start || end - start > MaximumRange)
+        {
+            return BadRequest("The range must be between 0 and 2 days.");
+        }
+
+        return Plugin.Instance.Configuration.Channels.Where(channel => channel.Enabled).OrderBy(channel => channel.Number)
+            .Select(channel => new GuideChannel(
+                channel.Id,
+                NostalgiaLiveTvService.FindItem(libraryManager, channel.Id)?.Id,
+                channel.Number,
+                channel.Name,
+                channel.History,
+                channel.StartDate,
+                channel.EndDate,
+                [.. schedules.GetPrograms(channel, start.UtcDateTime, end.UtcDateTime).Select(program => GuideProgram.From(program, libraryManager))]))
+            .ToList();
+    }
+}

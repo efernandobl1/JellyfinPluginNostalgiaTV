@@ -1,0 +1,28 @@
+using Jellyfin.Plugin.NostalgiaTV.LiveTv;
+using Jellyfin.Plugin.NostalgiaTV.Scheduling;
+using Jellyfin.Plugin.NostalgiaTV.Sharing;
+using Jellyfin.Plugin.NostalgiaTV.Streaming;
+using Jellyfin.Plugin.NostalgiaTV.Web;
+using MediaBrowser.Controller;
+using MediaBrowser.Controller.LiveTv;
+using MediaBrowser.Controller.Plugins;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Jellyfin.Plugin.NostalgiaTV;
+
+public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
+{
+    public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
+    {
+        serviceCollection.AddSingleton<LibraryMatcher>();
+        serviceCollection.AddSingleton<ChannelPackager>();
+        serviceCollection.AddSingleton<ChannelCatalog>();
+        serviceCollection.AddSingleton<ScheduleService>();
+        serviceCollection.AddSingleton<ChannelStreamFactory>();
+        serviceCollection.AddSingleton<ILiveTvService, NostalgiaLiveTvService>();
+        serviceCollection.AddSingleton<IStartupFilter, WebClientExtension>();
+        serviceCollection.AddSingleton<GuideRefresher>();
+        serviceCollection.AddHostedService(provider => provider.GetRequiredService<GuideRefresher>());
+    }
+}

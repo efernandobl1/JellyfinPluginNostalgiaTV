@@ -1,0 +1,20 @@
+[
+    {
+        "guid":  "7c1f0f0e-6c0b-4d0a-9a5e-2b7f4e3d9c15",
+        "name":  "NostalgiaTV",
+        "description":  "Convierte tus series, especiales y peliculas en canales con guia dentro de TV en vivo.",
+        "overview":  "Canales de television retro con tu biblioteca.",
+        "owner":  "efernandobl1",
+        "category":  "LiveTV",
+        "versions":  [
+                         {
+                             "version":  "0.3.0.0",
+                             "changelog":  "Filtros CRT, historia y fechas del canal, peliculas de cada serie y limites por dia, semana y serie.",
+                             "targetAbi":  "10.11.0.0",
+                             "sourceUrl":  "https://github.com/efernandobl1/JellyfinPluginNostalgiaTV/releases/download/v0.3.0.0/nostalgiatv_0.3.0.0.zip",
+                             "checksum":  "7ce362bee47624e682138a9de5b57c82",
+                             "timestamp":  "2026-12-20T13:35:46Z"
+                         }
+                     ]
+    }
+]

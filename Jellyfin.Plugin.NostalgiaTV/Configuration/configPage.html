@@ -1,0 +1,457 @@
+<div id="NostalgiaTVPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
+    <style>
+        #NostalgiaTVPage .ntv-tabs { display: flex; flex-wrap: wrap; gap: .5em; margin: 1em 0; }
+        #NostalgiaTVPage .ntv-tabs .ntv-current { box-shadow: inset 0 0 0 2px #00a4dc; }
+        #NostalgiaTVPage .ntv-tabs button, #NostalgiaTVPage .ntv-source button { margin: 0; }
+        #NostalgiaTVPage .inputContainer > label { display: block; }
+        #NostalgiaTVPage .inputContainer > label > input { display: block; width: 100%; box-sizing: border-box; }
+        #NostalgiaTVPage textarea { display: block; width: 100%; box-sizing: border-box; resize: vertical; }
+        #NostalgiaTVPage .ntv-logo { display: block; max-width: 12em; max-height: 7em; object-fit: contain; }
+        #NostalgiaTVPage .ntv-missing { border-left: .25em solid #e5a00d; }
+        #NostalgiaTVPage .ntv-missing a { margin-right: 1em; }
+        #NostalgiaTVPage .ntv-source { padding: .8em 1em; margin: .5em 0; background: rgba(127, 127, 127, .12); border-radius: .3em; }
+        #NostalgiaTVPage .ntv-source header { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+        #NostalgiaTVPage .ntv-checks { display: flex; flex-wrap: wrap; gap: .4em 1.2em; margin-top: .5em; }
+        #NostalgiaTVPage .ntv-checks label { display: inline-flex; align-items: center; gap: .4em; cursor: pointer; }
+        #NostalgiaTVPage .ntv-results { max-height: 18em; overflow-y: auto; }
+        #NostalgiaTVPage .ntv-results button { display: block; width: 100%; text-align: left; margin: .2em 0; }
+        #NostalgiaTVPage .ntv-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(13em, 1fr)); gap: 0 1.5em; }
+        #NostalgiaTVPage .ntv-upcoming { width: 100%; border-collapse: collapse; }
+        #NostalgiaTVPage .ntv-upcoming td { padding: .3em .8em .3em 0; vertical-align: top; }
+    </style>
+    <div data-role="content">
+        <div class="content-primary">
+            <h1>NostalgiaTV</h1>
+            <p>Los canales aparecen en <strong>TV en vivo</strong>, con su guía, en todas las aplicaciones de Jellyfin.</p>
+
+            <div class="ntv-tabs" data-ref="tabs"></div>
+
+            <div>
+                <button type="button" class="raised emby-button" data-ref="import"><span>Importar canales</span></button>
+                <button type="button" class="raised emby-button" data-ref="exportOne"><span>Exportar este canal</span></button>
+                <button type="button" class="raised emby-button" data-ref="exportAll"><span>Exportar todos</span></button>
+                <input type="file" accept=".json,application/json" data-ref="file" hidden>
+            </div>
+
+            <form data-ref="form">
+                <div data-ref="editor"></div>
+
+                <h2>Calidad de emisión</h2>
+                <div class="ntv-row">
+                    <div class="selectContainer">
+                        <select is="emby-select" data-ref="height" label="Resolución">
+                            <option value="480">480p</option>
+                            <option value="720">720p</option>
+                            <option value="1080">1080p</option>
+                        </select>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" min="500" max="20000" step="100" required data-ref="bitrate" label="Bitrate de video (kbps)">
+                    </div>
+                </div>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label class="emby-checkbox-label">
+                        <input is="emby-checkbox" type="checkbox" data-ref="hardware">
+                        <span>Codificar con la aceleración por hardware del servidor</span>
+                    </label>
+                    <div class="fieldDescription checkboxFieldDescription">Usa la elegida en Reproducción. Si falla, el canal sigue por software.</div>
+                </div>
+
+                <button is="emby-button" type="submit" class="raised button-submit block"><span>Guardar</span></button>
+            </form>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        (function () {
+            // Jellyfin replaces every dollar-brace expression in this file with a translation: no template literals.
+            const page = document.querySelector('#NostalgiaTVPage');
+            const pluginId = '7c1f0f0e-6c0b-4d0a-9a5e-2b7f4e3d9c15';
+            const ref = name => page.querySelector('[data-ref="' + name + '"]');
+            let config;
+            let current = 0;
+            let saved = new Set();
+
+            // Builds DOM nodes; text is always set as text, never parsed as HTML. They borrow Jellyfin's CSS classes
+            // rather than its custom elements, which can only be created already inside the page.
+            function el(tag, props, ...children) {
+                const node = document.createElement(tag);
+                Object.entries(props || {}).forEach(([key, value]) => {
+                    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+                    else if (key === 'class') node.className = value;
+                    else node[key] = value;
+                });
+                node.append(...children.filter(child => child !== null && child !== undefined));
+                return node;
+            }
+
+            const button = (text, onclick, extra) => el('button', { type: 'button', class: 'raised emby-button ' + (extra || ''), onclick }, el('span', {}, text));
+            const heading = text => el('h2', {}, text);
+            const hint = text => el('div', { class: 'fieldDescription' }, text);
+
+            const labelled = (label, node, ...rest) => el('div', { class: 'inputContainer' }, el('label', { class: 'inputLabel' }, label, node), ...rest);
+
+            function input(label, object, key, options) {
+                const { description, ...props } = options || {};
+                const isNumber = props.type === 'number';
+                const node = el('input', {
+                    class: 'emby-input', type: 'text', ...props,
+                    onchange: event => {
+                        object[key] = isNumber ? event.target.valueAsNumber || 0 : event.target.value.trim();
+                        if (key === 'Name' || key === 'Number') renderTabs();
+                    }
+                });
+                node.value = object[key];
+                return labelled(label, node, description ? hint(description) : null);
+            }
+
+            function check(text, checked, onToggle) {
+                return el('label', {}, el('input', { type: 'checkbox', checked, onchange: event => onToggle(event.target.checked) }), el('span', {}, text));
+            }
+
+            function newId() {
+                // crypto.randomUUID needs HTTPS, which home servers often lack.
+                const bytes = crypto.getRandomValues(new Uint8Array(16));
+                const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('');
+                return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+            }
+
+            function addChannel() {
+                const number = Math.max(0, ...config.Channels.map(channel => channel.Number)) + 1;
+                config.Channels.push({
+                    Id: newId(), Name: 'Canal ' + number, Number: number, Enabled: true, Logo: '', AudioPreference: '',
+                    History: '', StartDate: '', EndDate: '', Series: [], Movies: [],
+                    SpecialsPerDay: 2, SpecialsPerWeek: 0, SpecialsPerSeriesPerDay: 2, SpecialsRestDays: 14,
+                    MoviesPerDay: 1, MoviesPerWeek: 0, MoviesPerSeriesPerDay: 1, MoviesRestDays: 14,
+                    NoRepeatHours: 24, SeasonalPrograms: true
+                });
+                current = config.Channels.length - 1;
+                render();
+            }
+
+            function renderTabs() {
+                ref('tabs').replaceChildren(
+                    ...config.Channels.map((channel, index) => button('' + channel.Number + ' · ' + channel.Name, () => { current = index; render(); },
+                        index === current ? 'ntv-current' : '')),
+                    button('+ Nuevo canal', addChannel, 'button-submit'));
+            }
+
+            function render() {
+                renderTabs();
+                const channel = config.Channels[current];
+                if (!channel) {
+                    ref('editor').replaceChildren(el('p', {}, 'Todavía no hay canales. Crea el primero.'));
+                    return;
+                }
+
+                const status = post('Check', channel);
+                const missing = el('p', {});
+                status.then(result => {
+                    const count = [...result.Series, ...result.Movies].filter(source => !source.Found).length;
+                    if (count) missing.textContent = 'A este canal le faltan ' + count + ' de ' + (result.Series.length + result.Movies.length)
+                        + ' títulos en tu biblioteca. Cuando los agregues a Jellyfin, se incorporan solos al actualizarse la guía.';
+                }, () => { missing.textContent = 'No se pudo comprobar la biblioteca.'; });
+                const date = { pattern: '[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?', title: 'Año, año-mes o año-mes-día', placeholder: '2005-01', description: 'Año, año-mes o año-mes-día.' };
+                const number = (label, key, min, max, description) => input(label, channel, key, { type: 'number', min, max, required: true, description });
+                const moviesNote = el('div', { class: 'fieldDescription' });
+                const explainMovies = () => status.then(result => {
+                    // The same movie may belong to a series and also be listed.
+                    const ids = new Set(channel.Movies.filter((source, index) => result.Movies[index].Found).map(source => source.ItemId.replace(/-/g, '')));
+                    result.Series.forEach((found, index) => {
+                        if (channel.Series[index].IncludeMovies) found.Movies.filter(movie => !movie.Excluded).forEach(movie => ids.add(movie.Source.ItemId.replace(/-/g, '')));
+                    });
+                    const most = Math.min(channel.MoviesPerDay * 7, channel.MoviesPerWeek || Infinity);
+                    const possible = channel.MoviesRestDays ? ids.size * 7 / channel.MoviesRestDays : Infinity;
+                    moviesNote.textContent = !ids.size ? 'El canal no tiene películas en tu biblioteca.'
+                        : 'Películas disponibles: ' + ids.size + '.' + (possible < most
+                            ? ' Con ' + channel.MoviesRestDays + ' días de descanso no alcanzan para ' + most + ' por semana; reduce el descanso si quieres que se repitan más.' : '');
+                }, () => {});
+                explainMovies();
+                ref('editor').replaceChildren(
+                    missing,
+                    el('div', { class: 'ntv-row' },
+                        input('Nombre', channel, 'Name', { required: true }),
+                        input('Número', channel, 'Number', { type: 'number', min: 1, required: true })),
+                    logo(channel),
+                    labelled('Historia del canal', el('textarea', {
+                        class: 'emby-textarea', rows: 4, maxLength: 4000, value: channel.History, onchange: event => { channel.History = event.target.value.trim(); }
+                    }), hint('Se muestra al elegir el canal en los horarios y en su ficha de TV en vivo.')),
+                    el('div', { class: 'ntv-row' },
+                        input('Inicio de la etapa', channel, 'StartDate', date),
+                        input('Fin de la etapa', channel, 'EndDate', date)),
+                    input('Audio preferido', channel, 'AudioPreference', { description: 'Por orden, separado por comas. Busca en el idioma y en el título de la pista. Ejemplo: latino, spa' }),
+                    el('div', { class: 'ntv-checks' }, check('Canal activo', channel.Enabled, value => { channel.Enabled = value; })),
+                    heading('Series'),
+                    ...channel.Series.map((source, index) => seriesCard(channel, source, status.then(result => result.Series[index]))),
+                    search('Agregar serie', 'Series', item => channel.Series.some(source => sameId(source.ItemId, item.Id)),
+                        item => channel.Series.push({ ...identity(item), IncludeEpisodes: true, Seasons: [], IncludeSpecials: false, IncludeMovies: true, ExcludedMovies: [] })),
+                    heading('Otras películas'),
+                    hint('Las de tus series se toman solas de la biblioteca: aparecen en cada serie. Agrega aquí las demás.'),
+                    ...channel.Movies.map((source, index) => movieCard(channel, source, status.then(result => result.Movies[index]))),
+                    search('Agregar película', 'Movie', item => channel.Movies.some(source => sameId(source.ItemId, item.Id)),
+                        item => channel.Movies.push(identity(item))),
+                    heading('Mezcla'),
+                    hint('Se aplica si el canal también tiene episodios normales. Un canal solo de especiales o películas las emite sin límite.'),
+                    el('h3', {}, 'Películas'),
+                    el('div', { class: 'ntv-row', onchange: explainMovies },
+                        number('Máximo por día', 'MoviesPerDay', 0, 12),
+                        number('Máximo por semana', 'MoviesPerWeek', 0, 84, 'De lunes a domingo. 0: sin límite semanal.'),
+                        number('Máximo por serie al día', 'MoviesPerSeriesPerDay', 1, 12),
+                        number('Días antes de repetir la misma', 'MoviesRestDays', 0, 365)),
+                    moviesNote,
+                    el('h3', {}, 'Especiales'),
+                    el('div', { class: 'ntv-row' },
+                        number('Máximo por día', 'SpecialsPerDay', 0, 48),
+                        number('Máximo por semana', 'SpecialsPerWeek', 0, 336, 'De lunes a domingo. 0: sin límite semanal.'),
+                        number('Máximo por serie al día', 'SpecialsPerSeriesPerDay', 1, 48),
+                        number('Días antes de repetir el mismo', 'SpecialsRestDays', 0, 365)),
+                    el('h3', {}, 'Todo el canal'),
+                    el('div', { class: 'ntv-row' },
+                        number('Horas mínimas sin repetir', 'NoRepeatHours', 0, 168, 'Se cumple si el canal tiene contenido suficiente.')),
+                    el('div', { class: 'ntv-checks' }, check('Preferir programas de Halloween en octubre y de Navidad en diciembre', channel.SeasonalPrograms, value => { channel.SeasonalPrograms = value; })),
+                    hint('Se reconocen por su título o sus etiquetas en Jellyfin.'),
+                    heading('Programación'),
+                    upcoming(channel),
+                    button('Eliminar canal', () => {
+                        if (confirm('¿Eliminar el canal "' + channel.Name + '"? Se aplica al guardar.')) {
+                            config.Channels.splice(current, 1);
+                            current = 0;
+                            render();
+                        }
+                    }));
+            }
+
+            // An image from this computer is stored inside the channel, so that it travels with it.
+            function logo(channel) {
+                const file = el('input', {
+                    type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true,
+                    onchange: event => {
+                        const image = event.target.files[0];
+                        if (!image) return;
+                        if (image.size > 2000000) {
+                            Dashboard.alert('La imagen supera los 2 MB.');
+                            return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = () => { channel.Logo = reader.result; render(); };
+                        reader.readAsDataURL(image);
+                    }
+                });
+                return el('div', {},
+                    channel.Logo.startsWith('data:')
+                        ? el('div', { class: 'inputContainer' }, el('div', { class: 'inputLabel' }, 'Logo'), el('img', { class: 'ntv-logo', src: channel.Logo, alt: 'Logo del canal' }))
+                        : input('Logo', channel, 'Logo', { description: 'Sube una imagen, o escribe una URL o una ruta del servidor.' }),
+                    button('Subir imagen', () => file.click()),
+                    channel.Logo ? button('Quitar logo', () => { channel.Logo = ''; render(); }) : null,
+                    file);
+            }
+
+            // Jellyfin returns ids without dashes, but stores the configuration with them.
+            const sameId = (a, b) => Boolean(a) && a.replace(/-/g, '').toLowerCase() === b.replace(/-/g, '').toLowerCase();
+
+            const identity = item => ({
+                ItemId: item.Id, Name: item.Name, OriginalTitle: item.OriginalTitle || null, Year: item.ProductionYear || null,
+                Tvdb: item.ProviderIds?.Tvdb || null, Tmdb: item.ProviderIds?.Tmdb || null, Imdb: item.ProviderIds?.Imdb || null
+            });
+
+            function remove(list, entry) {
+                list.splice(list.indexOf(entry), 1);
+                render();
+            }
+
+            function card(title, onRemove, ...content) {
+                return el('div', { class: 'ntv-source' }, el('header', {}, el('strong', {}, title), button('Quitar', onRemove)), ...content);
+            }
+
+            // A title the library lacks: says exactly which one it is, so that it can be found.
+            function showMissing(container, source, type) {
+                container.closest('.ntv-source').classList.add('ntv-missing');
+                const link = (text, url) => el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', class: 'button-link' }, text);
+                container.replaceChildren(el('div', {}, 'No está en tu biblioteca. '
+                    + [source.OriginalTitle !== source.Name && source.OriginalTitle, source.Year].filter(Boolean).join(', ')));
+                if (source.Tvdb) container.append(link('TheTVDB ' + source.Tvdb, 'https://thetvdb.com/dereferrer/' + type.tvdb + '/' + encodeURIComponent(source.Tvdb)));
+                if (source.Tmdb) container.append(link('TMDB ' + source.Tmdb, 'https://www.themoviedb.org/' + type.tmdb + '/' + encodeURIComponent(source.Tmdb)));
+                if (source.Imdb) container.append(link('IMDb', 'https://www.imdb.com/title/' + encodeURIComponent(source.Imdb)));
+            }
+
+            function movieCard(channel, source, status) {
+                const note = el('div', {});
+                status.then(result => { if (!result.Found) showMissing(note, source, { tvdb: 'movie', tmdb: 'movie' }); }, () => {});
+                return card(source.Name, () => remove(channel.Movies, source), note);
+            }
+
+            function seriesCard(channel, source, status) {
+                const note = el('div', {});
+                const seasons = el('div', { class: 'ntv-checks' }, 'Comprobando…');
+                const movies = el('div', { class: 'ntv-checks' });
+                status.then(result => {
+                    const available = result.Seasons;
+                    if (!result.Found) showMissing(note, source, { tvdb: 'series', tmdb: 'tv' });
+                    // Seasons the channel asks for are listed even when the library lacks them.
+                    const numbers = [...new Set([...available, ...source.Seasons])].filter(number => number > 0).sort((a, b) => a - b);
+                    const label = (text, number) => result.Found && !available.includes(number) ? text + ' (falta)' : text;
+                    const draw = () => seasons.replaceChildren(
+                        check('Todas las temporadas', source.IncludeEpisodes && source.Seasons.length === 0, value => {
+                            source.IncludeEpisodes = value;
+                            source.Seasons = [];
+                            draw();
+                        }),
+                        ...numbers.map(number => check(label('T' + number, number), source.Seasons.includes(number), value => {
+                            source.Seasons = value ? [...source.Seasons, number].sort((a, b) => a - b) : source.Seasons.filter(other => other !== number);
+                            source.IncludeEpisodes = source.Seasons.length > 0;
+                            draw();
+                        })),
+                        check(source.IncludeSpecials ? label('Especiales', 0) : 'Especiales', source.IncludeSpecials, value => { source.IncludeSpecials = value; }));
+                    const drawMovies = () => movies.replaceChildren(
+                        check('Sus películas', source.IncludeMovies, value => { source.IncludeMovies = value; drawMovies(); }),
+                        ...(!source.IncludeMovies ? [] : !result.Movies.length ? [hint('Ninguna en tu biblioteca; se agregan solas cuando las subas.')]
+                            : result.Movies.map(movie => check(movie.Source.Name + (movie.Source.Year ? ' (' + movie.Source.Year + ')' : ''), !movie.Excluded, value => {
+                                movie.Excluded = !value;
+                                source.ExcludedMovies = result.Movies.filter(other => other.Excluded).map(other => other.Source);
+                            }))));
+                    draw();
+                    drawMovies();
+                }, () => { seasons.textContent = 'No se pudo comprobar esta serie.'; });
+                return card(source.Name, () => remove(channel.Series, source), note, seasons, movies);
+            }
+
+            function search(label, type, isAdded, add) {
+                const results = el('div', { class: 'ntv-results' });
+                let timer;
+                let request = 0;
+                const box = el('input', {
+                    class: 'emby-input', type: 'search', placeholder: 'Escribe para buscar en tu biblioteca', autocomplete: 'off',
+                    onkeydown: event => { if (event.key === 'Enter') event.preventDefault(); },
+                    oninput: () => {
+                        clearTimeout(timer);
+                        timer = setTimeout(async () => {
+                            const mine = ++request;
+                            const text = box.value.trim();
+                            const found = text ? await ApiClient.getItems(ApiClient.getCurrentUserId(), {
+                                SearchTerm: text, IncludeItemTypes: type, Recursive: true, Limit: 25, EnableImages: false, Fields: 'ProviderIds,OriginalTitle'
+                            }) : { Items: [] };
+                            if (mine !== request) return;
+                            const items = found.Items.filter(item => !isAdded(item));
+                            results.replaceChildren(...items.map(item => button(
+                                item.Name + (item.ProductionYear ? ' (' + item.ProductionYear + ')' : ''), () => { add(item); render(); })));
+                            if (text && !items.length) results.textContent = 'Sin resultados.';
+                        }, 300);
+                    }
+                });
+                return labelled(label, box, results);
+            }
+
+            const post = (action, body) => ApiClient.ajax({
+                type: 'POST', url: ApiClient.getUrl('NostalgiaTV/' + action), data: JSON.stringify(body), contentType: 'application/json', dataType: 'json'
+            });
+
+            async function exportChannels(channels, name) {
+                if (!channels.length) return;
+                try {
+                    const exported = await post('Export', channels);
+                    const text = JSON.stringify(exported, null, 1);
+                    const link = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: name + '.nostalgiatv.json' });
+                    link.click();
+                    URL.revokeObjectURL(link.href);
+                    const lost = channels.filter((channel, index) => channel.Logo && !exported.Channels[index].Logo).map(channel => channel.Name);
+                    if (lost.length) Dashboard.alert('Se exportó sin logo, porque no es una imagen legible de hasta 2 MB: ' + lost.join(', '));
+                } catch {
+                    Dashboard.alert('No se pudo exportar.');
+                }
+            }
+
+            async function importChannels(file) {
+                let channels;
+                try {
+                    channels = await post('Import', JSON.parse(await file.text()));
+                } catch (error) {
+                    const reason = error instanceof Response ? await error.text().catch(() => '') : '';
+                    Dashboard.alert('No se pudo importar el archivo. ' + (reason.startsWith('{') ? '' : reason.replace(/^"|"$/g, '')));
+                    return;
+                }
+                if (!channels.length) return;
+                current = config.Channels.length;
+                channels.forEach(channel => {
+                    const used = new Set(config.Channels.map(other => other.Number));
+                    while (used.has(channel.Number)) channel.Number++;
+                    config.Channels.push(channel);
+                });
+                render();
+                Dashboard.alert('Canales importados: ' + channels.length + '. Revísalos y pulsa Guardar.');
+            }
+
+            ref('import').addEventListener('click', () => ref('file').click());
+            ref('file').addEventListener('change', async event => {
+                const file = event.target.files[0];
+                event.target.value = '';
+                if (file) await importChannels(file);
+            });
+            ref('exportOne').addEventListener('click', () => {
+                const channel = config.Channels[current];
+                if (channel) exportChannels([channel], channel.Name.replace(/[\\/:*?"<>|]/g, '').trim() || 'canal');
+            });
+            ref('exportAll').addEventListener('click', () => exportChannels(config.Channels, 'canales'));
+
+            function upcoming(channel) {
+                if (!saved.has(channel.Id)) return hint('Guarda el canal para generar su programación.');
+
+                const url = action => ApiClient.getUrl('NostalgiaTV/Channels/' + channel.Id + '/' + action);
+                const table = el('table', { class: 'ntv-upcoming' });
+                const time = value => new Date(value).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+                const kinds = { Special: 'Especial', Movie: 'Película' };
+                const load = async () => {
+                    const programs = await ApiClient.getJSON(url('Upcoming'));
+                    table.replaceChildren(...programs.map(program => el('tr', {},
+                        el('td', {}, time(program.StartUtc)),
+                        el('td', {}, program.Title),
+                        el('td', {}, (program.Episode ? 'T' + program.Season + 'E' + program.Episode + ' ' : '') + (program.EpisodeTitle || '')),
+                        el('td', {}, kinds[program.Kind] || ''))));
+                    if (!programs.length) table.textContent = 'El canal no tiene nada que emitir.';
+                };
+                const attempt = action => () => action().catch(() => Dashboard.alert('No se pudo completar la acción. Revisa el registro del servidor.'));
+                return el('div', {},
+                    button('Ver próximas 24 horas', attempt(load)),
+                    button('Ver horarios de todos', () => {
+                        if (window.NostalgiaTV) window.NostalgiaTV.openGuide();
+                        else Dashboard.alert('Recarga la página para activar los horarios.');
+                    }),
+                    button('Volver a barajar', attempt(async () => {
+                        await ApiClient.ajax({ type: 'POST', url: url('Rebuild') });
+                        await load();
+                    })),
+                    table);
+            }
+
+            page.addEventListener('pageshow', async () => {
+                Dashboard.showLoadingMsg();
+                try {
+                    config = await ApiClient.getPluginConfiguration(pluginId);
+                    saved = new Set(config.Channels.map(channel => channel.Id));
+                    current = 0;
+                    ref('height').value = String(config.VideoHeight);
+                    ref('bitrate').value = config.VideoBitrateKbps;
+                    ref('hardware').checked = config.UseHardwareEncoding;
+                    render();
+                } finally {
+                    Dashboard.hideLoadingMsg();
+                }
+            });
+
+            ref('form').addEventListener('submit', async event => {
+                event.preventDefault();
+                Dashboard.showLoadingMsg();
+                config.VideoHeight = Number(ref('height').value);
+                config.VideoBitrateKbps = ref('bitrate').valueAsNumber;
+                config.UseHardwareEncoding = ref('hardware').checked;
+                try {
+                    Dashboard.processPluginConfigurationUpdateResult(await ApiClient.updatePluginConfiguration(pluginId, config));
+                    saved = new Set(config.Channels.map(channel => channel.Id));
+                    render();
+                } catch {
+                    Dashboard.hideLoadingMsg();
+                    Dashboard.alert('No se pudo guardar.');
+                }
+            });
+        })();
+    </script>
+</div>
