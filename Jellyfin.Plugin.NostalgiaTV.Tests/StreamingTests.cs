@@ -83,13 +83,22 @@ public class StreamingTests
     }
 
     [Fact]
+    public void Lines_fall_on_whole_rows_of_a_television()
+    {
+        int[] heights = [480, 720, 1080];
+        Assert.All(heights, height => Assert.All(Enumerable.Range(1, CrtLook.MaxDensity), density => Assert.Equal(0, CrtMask.Period(density, height) * 1080 % height)));
+        Assert.Equal([2, 4, 6, 8, 10], Enumerable.Range(1, 5).Select(density => CrtMask.Period(density, 720)));
+        Assert.Equal([2, 6, 9, 12, 15], Enumerable.Range(1, 5).Select(density => CrtMask.Period(density, 1080)));
+    }
+
+    [Fact]
     public void The_banner_is_a_png_as_wide_as_the_picture_even_with_long_titles()
     {
         var png = ScheduleBanner.Create(1, "Simpson TV Clásico", [new(DateTime.Now, new string('Ñ', 300), null), new(DateTime.Now, "Los Simpson", "T1E1")], 1280, 720);
 
         using var image = SkiaSharp.SKBitmap.Decode(png);
         Assert.Equal(1280, image.Width);
-        Assert.InRange(image.Height, 150, 360);
+        Assert.InRange(image.Height, 100, 180); // It must leave most of the picture free.
     }
 
     [Fact]
@@ -110,14 +119,14 @@ public class StreamingTests
         var look = new DeviceLook(Crt: true, Curvature: true, Vignette: true, Intensity: 20, Density: 2, Banner: true);
         DeviceLook? Pick(DeviceLook from, string title) => PlayerMenu.Options(from).Single(option => option.Title.StartsWith(title, StringComparison.Ordinal)).Apply(from);
 
-        Assert.Equal(look with { Intensity = 30 }, Pick(look, "CRT: líneas más oscuras"));
+        Assert.Equal(look with { Intensity = 50 }, Pick(look, "CRT: líneas fuertes"));
         Assert.Equal(look with { Curvature = false }, Pick(look, "CRT: quitar curvatura"));
         Assert.Null(Pick(look, "Restablecer"));
 
         var off = Pick(look, "CRT: apagar")!;
         Assert.Null(off.ToPicture().Crt);
         Assert.Equal(look, Pick(off, "CRT: encender"));
-        Assert.DoesNotContain(PlayerMenu.Options(look with { Intensity = 100 }), option => option.Title.Contains("más oscuras"));
+        Assert.DoesNotContain(PlayerMenu.Options(look), option => option.Title.Contains("normales"));
     }
 
     [Fact]

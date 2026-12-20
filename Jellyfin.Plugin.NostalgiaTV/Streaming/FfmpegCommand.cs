@@ -78,16 +78,17 @@ internal static class FfmpegCommand
         // Single images: ffmpeg repeats them for as long as the program lasts.
         var overlays = string.Empty;
         var images = input?.AudioIndex is null ? 2 : 1;
-        if (artwork?.Banner is { } banner)
-        {
-            args.AddRange(["-i", $"file:{banner}"]);
-            overlays += $"[picture];[picture][{images++}:v]overlay=0:{BannerPosition}:enable=lt(t\\,16)";
-        }
-
         if (artwork?.Mask is { } mask)
         {
             args.AddRange(["-i", $"file:{mask}"]);
-            overlays += $"[framed];[framed][{images}:v]overlay=0:0";
+            overlays += $"[picture];[picture][{images++}:v]overlay=0:0";
+        }
+
+        // Above the CRT look, whose dark edges would fall on the text.
+        if (artwork?.Banner is { } banner)
+        {
+            args.AddRange(["-i", $"file:{banner}"]);
+            overlays += $"[framed];[framed][{images}:v]overlay=0:{BannerPosition}:enable=lt(t\\,16)";
         }
 
         // Square pixels first (DVD rips), then fit in 16:9. Both streams are extended when the file falls

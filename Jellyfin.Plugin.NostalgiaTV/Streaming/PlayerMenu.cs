@@ -15,7 +15,7 @@ internal sealed record DeviceLook(bool Crt, bool Curvature, bool Vignette, int I
         settings.CrtCurvature,
         settings.CrtVignette,
         Math.Clamp(settings.CrtIntensity, 0, 100),
-        Math.Clamp(settings.CrtDensity, 1, 10),
+        Math.Clamp(settings.CrtDensity, 1, CrtLook.MaxDensity),
         settings.BannerInApps);
 
     public PictureLook ToPicture() => new(Crt ? new CrtLook(Curvature, Vignette, Intensity, Density) : null, Banner);
@@ -35,6 +35,8 @@ public sealed class PlayerMenu(IApplicationPaths paths, ILogger<PlayerMenu> logg
     private const int FirstIndex = 1000;
     private const int IndexesPerRevision = 20;
 
+    private static readonly (string Name, int Value)[] Intensities = [("suaves", 10), ("normales", 20), ("marcadas", 35), ("fuertes", 50)];
+
     private readonly Lock _lock = new();
     private readonly Dictionary<string, int> _revisions = [];
     private Dictionary<string, DeviceLook>? _looks;
@@ -43,20 +45,18 @@ public sealed class PlayerMenu(IApplicationPaths paths, ILogger<PlayerMenu> logg
 
     internal static List<MenuOption> Options(DeviceLook look)
     {
-        List<MenuOption> options = [new(look.Crt ? "CRT: apagar" : "CRT: encender", now => now with { Crt = !now.Crt })];
+        List<MenuOption> options =
+        [
+            new(look.Crt ? "CRT: apagar" : "CRT: encender", now => now with { Crt = !now.Crt }),
+            new(look.Banner ? "Horarios: quitar franja" : "Horarios: mostrar franja", now => now with { Banner = !now.Banner })
+        ];
         if (look.Crt)
         {
-            if (look.Intensity < 100)
-            {
-                options.Add(new($"CRT: líneas más oscuras (ahora {look.Intensity} %)", now => now with { Intensity = Math.Min(100, now.Intensity + 10) }));
-            }
+            // Apps close the menu with every choice, so each intensity is one choice away instead of step by step.
+            options.AddRange(Intensities.Where(level => level.Value != look.Intensity)
+                .Select(level => new MenuOption($"CRT: líneas {level.Name} ({level.Value} %)", now => now with { Intensity = level.Value })));
 
-            if (look.Intensity > 0)
-            {
-                options.Add(new($"CRT: líneas más suaves (ahora {look.Intensity} %)", now => now with { Intensity = Math.Max(0, now.Intensity - 10) }));
-            }
-
-            if (look.Density < 10)
+            if (look.Density < CrtLook.MaxDensity)
             {
                 options.Add(new($"CRT: líneas más separadas (ahora {look.Density})", now => now with { Density = now.Density + 1 }));
             }
@@ -70,7 +70,6 @@ public sealed class PlayerMenu(IApplicationPaths paths, ILogger<PlayerMenu> logg
             options.Add(new(look.Vignette ? "CRT: quitar bordes oscuros" : "CRT: poner bordes oscuros", now => now with { Vignette = !now.Vignette }));
         }
 
-        options.Add(new(look.Banner ? "Horarios: quitar franja" : "Horarios: mostrar franja", now => now with { Banner = !now.Banner }));
         options.Add(new("Restablecer imagen y horarios", _ => null));
         return options;
     }
@@ -155,6 +154,10 @@ public sealed class PlayerMenu(IApplicationPaths paths, ILogger<PlayerMenu> logg
             }
 
             _looks ??= [];
+            foreach (var (device, look) in _looks.Where(entry => entry.Value.Density > CrtLook.MaxDensity).ToList())
+            {
+                _looks[device] = look with { Density = CrtLook.MaxDensity }; // Earlier versions allowed more.
+            }
         }
 
         return _looks;

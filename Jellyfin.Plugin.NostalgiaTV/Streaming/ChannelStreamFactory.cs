@@ -143,7 +143,7 @@ public sealed class ChannelStreamFactory(
         }
 
         var file = Path.Combine(ArtworkFolder(), string.Create(CultureInfo.InvariantCulture,
-            $"crt-{output.Width}x{output.Height}-{(look.Curvature ? 1 : 0)}{(look.Vignette ? 1 : 0)}-{look.Intensity}-{look.Density}.pam"));
+            $"crt2-{output.Width}x{output.Height}-{(look.Curvature ? 1 : 0)}{(look.Vignette ? 1 : 0)}-{look.Intensity}-{look.Density}.pam"));
         if (!File.Exists(file))
         {
             // Written apart first: another channel may be starting with the same mask.

@@ -3,7 +3,7 @@
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.5.0.0</Version>
+    <Version>0.6.0.0</Version>
     <!-- Keeps the path of the build computer out of the published file. -->
     <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
     <JellyfinVersion>10.11.0</JellyfinVersion>

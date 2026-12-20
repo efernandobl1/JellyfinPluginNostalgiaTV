@@ -1,11 +1,16 @@
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 
 namespace Jellyfin.Plugin.NostalgiaTV.Streaming;
 
 /// <param name="Intensity">Darkness of the lines, 0 to 100.</param>
-/// <param name="Density">Separation of the lines, 1 to 10.</param>
-internal sealed record CrtLook(bool Curvature, bool Vignette, int Intensity, int Density);
+/// <param name="Density">Separation of the lines, 1 to <see cref="MaxDensity"/>.</param>
+internal sealed record CrtLook(bool Curvature, bool Vignette, int Intensity, int Density)
+{
+    /// <summary>Farther apart they no longer look like the lines of a tube.</summary>
+    public const int MaxDensity = 5;
+}
 
 /// <summary>
 /// The look of a tube television as a black image of varying opacity, which ffmpeg lays over every frame.
@@ -15,6 +20,7 @@ internal static class CrtMask
 {
     /// <summary>Height for which the line sizes are meant.</summary>
     private const double ReferenceHeight = 720;
+    private const int TelevisionHeight = 1080;
 
     /// <summary>A PAM file: raw pixels after a short header, which ffmpeg reads without any library.</summary>
     public static byte[] Create(CrtLook look, int width, int height)
@@ -37,8 +43,8 @@ internal static class CrtMask
     internal static double Darkness(CrtLook look, int x, int y, int width, int height)
     {
         var scale = height / ReferenceHeight;
-        var period = Math.Max(2, (int)Math.Round(look.Density * 2 * scale));
-        var thickness = Math.Max(1, (int)Math.Round(scale));
+        var period = Period(look.Density, height);
+        var thickness = Math.Clamp((int)Math.Round(scale), 1, period / 2);
         var light = y % period < thickness ? 1 - (look.Intensity / 100d) : 1;
 
         // 0 in the center, 1 in the corners.
@@ -58,6 +64,18 @@ internal static class CrtMask
         }
 
         return 1 - light;
+    }
+
+    /// <summary>
+    /// Rows from one line to the next. A whole number of rows also on a 1080p or 4K television, which enlarges the
+    /// picture: otherwise some lines would be closer than others.
+    /// </summary>
+    internal static int Period(int density, int height)
+    {
+        var step = height / (int)BigInteger.GreatestCommonDivisor(height, TelevisionHeight);
+        // The closest possible is one dark row and one lit.
+        var closest = Math.Max(2, step);
+        return density <= 1 ? closest : Math.Max(closest, (int)Math.Round(density * 2 * height / ReferenceHeight / step) * step);
     }
 
     private static double Ramp(double value, double start) => Math.Clamp((value - start) / (1 - start), 0, 1);

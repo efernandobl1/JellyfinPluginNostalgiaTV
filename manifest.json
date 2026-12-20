@@ -8,6 +8,14 @@
         "category":  "LiveTV",
         "versions":  [
                          {
+                             "version":  "0.6.0.0",
+                             "changelog":  "Interfaz renovada: horarios mas claros y con busqueda, lineas CRT parejas en cualquier pantalla, estilos CRT, franja de TV mas pequena y configuracion por secciones.",
+                             "targetAbi":  "10.11.0.0",
+                             "sourceUrl":  "https://github.com/efernandobl1/JellyfinPluginNostalgiaTV/releases/download/v0.6.0.0/nostalgiatv_0.6.0.0.zip",
+                             "checksum":  "4e50f473ecb5fac20940b3cc501e011a",
+                             "timestamp":  "2026-12-20T14:38:56Z"
+                         },
+                         {
                              "version":  "0.5.0.0",
                              "changelog":  "Imagen CRT y franja de horarios configurables desde el menu de subtitulos (CC) del reproductor, en cada dispositivo.",
                              "targetAbi":  "10.11.0.0",

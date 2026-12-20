@@ -2,12 +2,41 @@
     <style>
         #NostalgiaTVPage .ntv-tabs { display: flex; flex-wrap: wrap; gap: .5em; margin: 1em 0; }
         #NostalgiaTVPage .ntv-tabs .ntv-current { box-shadow: inset 0 0 0 2px #00a4dc; }
+        #NostalgiaTVPage .ntv-tabs .ntv-off { opacity: .6; }
+        #NostalgiaTVPage .ntv-tabs .ntv-general { margin-left: auto; }
+        #NostalgiaTVPage .ntv-buttons { display: flex; flex-wrap: wrap; gap: .5em; margin: .5em 0 1em; }
+        #NostalgiaTVPage .ntv-buttons button { margin: 0; }
+        #NostalgiaTVPage input[type=checkbox]:not(.emby-checkbox) { width: 1.2em; height: 1.2em; margin: 0; accent-color: #00a4dc; }
+        #NostalgiaTVPage details { border-top: 1px solid rgba(127, 127, 127, .35); }
+        #NostalgiaTVPage summary { display: flex; align-items: baseline; gap: .8em; padding: 1em .2em; cursor: pointer; }
+        #NostalgiaTVPage summary::before { content: "›"; flex: none; width: .6em; font-size: 1.4em; line-height: 1; transition: transform .15s ease-out; }
+        #NostalgiaTVPage details[open] > summary::before { transform: rotate(90deg); }
+        #NostalgiaTVPage summary::-webkit-details-marker { display: none; }
+        #NostalgiaTVPage summary h2 { flex: none; margin: 0; font-size: 1.3em; }
+        #NostalgiaTVPage summary span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; }
+        #NostalgiaTVPage summary:focus-visible { outline: 2px solid #00a4dc; outline-offset: 2px; }
+        #NostalgiaTVPage .ntv-body { padding: 0 0 1.5em 1.8em; }
+        #NostalgiaTVPage .ntv-body > h3 { margin: 1.4em 0 .6em; }
+        #NostalgiaTVPage .ntv-save { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: flex-end; gap: 1em; padding: .8em 0;
+            border-top: 1px solid rgba(127, 127, 127, .35); background: var(--jf-palette-background-default, #101010); }
+        #NostalgiaTVPage .ntv-save button { margin: 0; min-width: 9em; justify-content: center; }
+        /* Jellyfin clips this block, and the save bar could not stick to the window. */
+        #NostalgiaTVPage > [data-role=content] { overflow: visible; }
+        #NostalgiaTVPage .ntv-list { max-height: 26em; overflow-y: auto; }
+        #NostalgiaTVPage [hidden] { display: none !important; }
+        @media (max-width: 40em) {
+            #NostalgiaTVPage .ntv-body { padding-left: 0; }
+            #NostalgiaTVPage .ntv-tabs .ntv-general { margin-left: 0; }
+            #NostalgiaTVPage .ntv-checks label { min-height: 2.5em; }
+            #NostalgiaTVPage .ntv-upcoming tr { display: grid; grid-template-columns: 7em 1fr; padding: .4em 0; }
+            #NostalgiaTVPage .ntv-upcoming td:nth-child(n+3) { grid-column: 2; padding-top: 0; opacity: .75; }
+        }
         #NostalgiaTVPage .ntv-tabs button, #NostalgiaTVPage .ntv-source button { margin: 0; }
         #NostalgiaTVPage .inputContainer > label { display: block; }
         #NostalgiaTVPage .inputContainer > label > input { display: block; width: 100%; box-sizing: border-box; }
-        #NostalgiaTVPage textarea { display: block; width: 100%; box-sizing: border-box; resize: vertical; }
+        #NostalgiaTVPage textarea { display: block; width: 100%; box-sizing: border-box; resize: vertical; font-family: inherit; }
         #NostalgiaTVPage .ntv-logo { display: block; max-width: 12em; max-height: 7em; object-fit: contain; }
-        #NostalgiaTVPage .ntv-missing { border-left: .25em solid #e5a00d; }
+        #NostalgiaTVPage .ntv-missing { background: rgba(229, 160, 13, .16); }
         #NostalgiaTVPage .ntv-missing a { margin-right: 1em; }
         #NostalgiaTVPage .ntv-source { padding: .8em 1em; margin: .5em 0; background: rgba(127, 127, 127, .12); border-radius: .3em; }
         #NostalgiaTVPage .ntv-source header { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
@@ -26,16 +55,12 @@
 
             <div class="ntv-tabs" data-ref="tabs"></div>
 
-            <div>
-                <button type="button" class="raised emby-button" data-ref="import"><span>Importar canales</span></button>
-                <button type="button" class="raised emby-button" data-ref="exportOne"><span>Exportar este canal</span></button>
-                <button type="button" class="raised emby-button" data-ref="exportAll"><span>Exportar todos</span></button>
-                <input type="file" accept=".json,application/json" data-ref="file" hidden>
-            </div>
+            <input type="file" accept=".json,application/json" data-ref="file" hidden>
 
             <form data-ref="form">
                 <div data-ref="editor"></div>
 
+                <div data-ref="general" hidden>
                 <h2>Calidad de emisión</h2>
                 <div class="ntv-row">
                     <div class="selectContainer">
@@ -72,12 +97,20 @@
                         <input is="emby-input" type="number" min="0" max="100" required data-ref="intensity" label="Intensidad de las líneas (%)">
                     </div>
                     <div class="inputContainer">
-                        <input is="emby-input" type="number" min="1" max="10" required data-ref="density" label="Separación de las líneas (1 a 10)">
+                        <input is="emby-input" type="number" min="1" max="5" required data-ref="density" label="Separación de las líneas (1 a 5)">
                     </div>
                 </div>
                 <div class="fieldDescription">Los cambios se ven al volver a sintonizar el canal, salvo en los dispositivos que ya eligieron los suyos.</div>
 
-                <button is="emby-button" type="submit" class="raised button-submit block"><span>Guardar</span></button>
+                <h2>Copia de los canales</h2>
+                <div class="fieldDescription">Un archivo con todos los canales: logo, series, películas, mezcla y programación. Para traerlo a otro servidor, usa Importar.</div>
+                <div class="ntv-buttons"><button type="button" class="raised emby-button" data-ref="exportAll"><span>Exportar todos</span></button></div>
+                </div>
+
+                <div class="ntv-save">
+                    <span data-ref="state" role="status"></span>
+                    <button is="emby-button" type="submit" class="raised button-submit"><span>Guardar</span></button>
+                </div>
             </form>
         </div>
     </div>
@@ -92,6 +125,9 @@
             let config;
             let current = 0;
             let saved = new Set();
+            let general = false;
+            let stored = '';
+            const opened = { Canal: true, Series: true, 'Otras películas': true };
 
             // Builds DOM nodes; text is always set as text, never parsed as HTML. They borrow Jellyfin's CSS classes
             // rather than its custom elements, which can only be created already inside the page.
@@ -107,7 +143,16 @@
             }
 
             const button = (text, onclick, extra) => el('button', { type: 'button', class: 'raised emby-button ' + (extra || ''), onclick }, el('span', {}, text));
-            const heading = text => el('h2', {}, text);
+            const changed = () => Boolean(config) && JSON.stringify(config) !== stored;
+
+            /** What is inside only matters now and then, so the closed section tells it in a line. Remembers whether it is open. */
+            function section(title, describe, ...content) {
+                const note = el('span', {});
+                const node = el('details', { open: Boolean(opened[title]), ontoggle: () => { opened[title] = node.open; note.textContent = node.open ? '' : describe(); } },
+                    el('summary', {}, el('h2', {}, title), note), el('div', { class: 'ntv-body' }, ...content));
+                note.textContent = node.open ? '' : describe();
+                return node;
+            }
             const hint = text => el('div', { class: 'fieldDescription' }, text);
 
             const labelled = (label, node, ...rest) => el('div', { class: 'inputContainer' }, el('label', { class: 'inputLabel' }, label, node), ...rest);
@@ -147,21 +192,33 @@
                     NoRepeatHours: 24, SeasonalPrograms: true
                 });
                 current = config.Channels.length - 1;
+                general = false;
                 render();
+                ref('editor').querySelector('input').select();
             }
 
             function renderTabs() {
                 ref('tabs').replaceChildren(
-                    ...config.Channels.map((channel, index) => button('' + channel.Number + ' · ' + channel.Name, () => { current = index; render(); },
-                        index === current ? 'ntv-current' : '')),
-                    button('+ Nuevo canal', addChannel, 'button-submit'));
+                    ...config.Channels.map((channel, index) => {
+                        const tab = button(channel.Number + ' · ' + channel.Name + (channel.Enabled ? '' : ' (inactivo)'), () => { current = index; general = false; render(); },
+                            (!general && index === current ? 'ntv-current' : '') + (channel.Enabled ? '' : ' ntv-off'));
+                        tab.setAttribute('aria-pressed', String(!general && index === current));
+                        return tab;
+                    }),
+                    button('Nuevo canal', addChannel, 'button-submit'),
+                    button('Importar', () => ref('file').click()),
+                    button('Ajustes generales', () => { general = true; render(); }, 'ntv-general' + (general ? ' ntv-current' : '')));
             }
 
             function render() {
                 renderTabs();
+                ref('general').hidden = !general;
+                ref('editor').hidden = general;
+                if (general) return;
                 const channel = config.Channels[current];
                 if (!channel) {
-                    ref('editor').replaceChildren(el('p', {}, 'Todavía no hay canales. Crea el primero.'));
+                    ref('editor').replaceChildren(el('h2', {}, 'Crea tu primer canal'),
+                        el('p', {}, 'Ponle nombre y número, agrega series de tu biblioteca y guarda: el canal aparece en TV en vivo con su programación. Si ya tienes un archivo de canales, impórtalo.'));
                     return;
                 }
 
@@ -190,28 +247,30 @@
                 explainMovies();
                 ref('editor').replaceChildren(
                     missing,
-                    el('div', { class: 'ntv-row' },
-                        input('Nombre', channel, 'Name', { required: true }),
-                        input('Número', channel, 'Number', { type: 'number', min: 1, required: true })),
-                    logo(channel),
+                    section('Canal', () => '',
+                        el('div', { class: 'ntv-row' },
+                            input('Nombre', channel, 'Name', { required: true }),
+                            input('Número', channel, 'Number', { type: 'number', min: 1, required: true })),
+                        logo(channel),
+                        input('Audio preferido', channel, 'AudioPreference', { description: 'Por orden, separado por comas. Busca en el idioma y en el título de la pista. Ejemplo: latino, spa' }),
+                        el('div', { class: 'ntv-checks' }, check('Canal activo', channel.Enabled, value => { channel.Enabled = value; renderTabs(); }))),
+                    section('Historia y etapa', () => [[channel.StartDate, channel.EndDate].filter(Boolean).join(' a '), channel.History].filter(Boolean).join(' · ') || 'Opcional',
                     labelled('Historia del canal', el('textarea', {
                         class: 'emby-textarea', rows: 4, maxLength: 4000, value: channel.History, onchange: event => { channel.History = event.target.value.trim(); }
                     }), hint('Se muestra al elegir el canal en los horarios y en su ficha de TV en vivo.')),
                     el('div', { class: 'ntv-row' },
                         input('Inicio de la etapa', channel, 'StartDate', date),
-                        input('Fin de la etapa', channel, 'EndDate', date)),
-                    input('Audio preferido', channel, 'AudioPreference', { description: 'Por orden, separado por comas. Busca en el idioma y en el título de la pista. Ejemplo: latino, spa' }),
-                    el('div', { class: 'ntv-checks' }, check('Canal activo', channel.Enabled, value => { channel.Enabled = value; })),
-                    heading('Series'),
+                        input('Fin de la etapa', channel, 'EndDate', date))),
+                    section('Series', () => channel.Series.map(source => source.Name).join(', ') || 'Ninguna',
                     ...channel.Series.map((source, index) => seriesCard(channel, source, status.then(result => result.Series[index]))),
                     search('Agregar serie', 'Series', item => channel.Series.some(source => sameId(source.ItemId, item.Id)),
-                        item => channel.Series.push({ ...identity(item), IncludeEpisodes: true, Seasons: [], IncludeSpecials: false, IncludeMovies: true, ExcludedMovies: [] })),
-                    heading('Otras películas'),
+                        item => channel.Series.push({ ...identity(item), IncludeEpisodes: true, Seasons: [], IncludeSpecials: false, IncludeMovies: true, ExcludedMovies: [] }))),
+                    section('Otras películas', () => channel.Movies.map(source => source.Name).join(', ') || 'Ninguna',
                     hint('Las de tus series se toman solas de la biblioteca: aparecen en cada serie. Agrega aquí las demás.'),
                     ...channel.Movies.map((source, index) => movieCard(channel, source, status.then(result => result.Movies[index]))),
                     search('Agregar película', 'Movie', item => channel.Movies.some(source => sameId(source.ItemId, item.Id)),
-                        item => channel.Movies.push(identity(item))),
-                    heading('Mezcla'),
+                        item => channel.Movies.push(identity(item)))),
+                    section('Mezcla', () => 'Al día, hasta ' + channel.MoviesPerDay + (channel.MoviesPerDay === 1 ? ' película y ' : ' películas y ') + channel.SpecialsPerDay + (channel.SpecialsPerDay === 1 ? ' especial' : ' especiales'),
                     hint('Se aplica si el canal también tiene episodios normales. Un canal solo de especiales o películas las emite sin límite.'),
                     el('h3', {}, 'Películas'),
                     el('div', { class: 'ntv-row', onchange: explainMovies },
@@ -230,16 +289,16 @@
                     el('div', { class: 'ntv-row' },
                         number('Horas mínimas sin repetir', 'NoRepeatHours', 0, 168, 'Se cumple si el canal tiene contenido suficiente.')),
                     el('div', { class: 'ntv-checks' }, check('Preferir programas de Halloween en octubre y de Navidad en diciembre', channel.SeasonalPrograms, value => { channel.SeasonalPrograms = value; })),
-                    hint('Se reconocen por su título o sus etiquetas en Jellyfin.'),
-                    heading('Programación'),
-                    upcoming(channel),
+                    hint('Se reconocen por su título o sus etiquetas en Jellyfin.')),
+                    section('Programación', () => 'Próximas 24 horas', upcoming(channel)),
+                    el('div', { class: 'ntv-buttons' }, button('Exportar este canal', () => exportChannels([channel], channel.Name.replace(/[\\/:*?"<>|]/g, '').trim() || 'canal')),
                     button('Eliminar canal', () => {
                         if (confirm('¿Eliminar el canal "' + channel.Name + '"? Se aplica al guardar.')) {
                             config.Channels.splice(current, 1);
                             current = 0;
                             render();
                         }
-                    }));
+                    })));
             }
 
             // An image from this computer is stored inside the channel, so that it travels with it.
@@ -262,8 +321,9 @@
                     channel.Logo.startsWith('data:')
                         ? el('div', { class: 'inputContainer' }, el('div', { class: 'inputLabel' }, 'Logo'), el('img', { class: 'ntv-logo', src: channel.Logo, alt: 'Logo del canal' }))
                         : input('Logo', channel, 'Logo', { description: 'Sube una imagen, o escribe una URL o una ruta del servidor.' }),
-                    button('Subir imagen', () => file.click()),
-                    channel.Logo ? button('Quitar logo', () => { channel.Logo = ''; render(); }) : null,
+                    el('div', { class: 'ntv-buttons' },
+                        button('Subir imagen', () => file.click()),
+                        channel.Logo ? button('Quitar logo', () => { channel.Logo = ''; render(); }) : null),
                     file);
             }
 
@@ -341,7 +401,7 @@
                 let timer;
                 let request = 0;
                 const box = el('input', {
-                    class: 'emby-input', type: 'search', placeholder: 'Escribe para buscar en tu biblioteca', autocomplete: 'off',
+                    class: 'emby-input', type: 'search', name: 'search' + type, placeholder: 'Escribe para buscar en tu biblioteca', autocomplete: 'off',
                     onkeydown: event => { if (event.key === 'Enter') event.preventDefault(); },
                     oninput: () => {
                         clearTimeout(timer);
@@ -354,8 +414,13 @@
                             if (mine !== request) return;
                             const items = found.Items.filter(item => !isAdded(item));
                             results.replaceChildren(...items.map(item => button(
-                                item.Name + (item.ProductionYear ? ' (' + item.ProductionYear + ')' : ''), () => { add(item); render(); })));
-                            if (text && !items.length) results.textContent = 'Sin resultados.';
+                                item.Name + (item.ProductionYear ? ' (' + item.ProductionYear + ')' : ''), () => {
+                                    add(item);
+                                    render();
+                                    // Ready to look for the next one.
+                                    page.querySelector('[name="search' + type + '"]').focus();
+                                })));
+                            if (text && !items.length) results.textContent = found.Items.length ? 'Ya está en el canal.' : 'No está en tu biblioteca.';
                         }, 300);
                     }
                 });
@@ -392,24 +457,21 @@
                 }
                 if (!channels.length) return;
                 current = config.Channels.length;
+                general = false;
                 channels.forEach(channel => {
                     const used = new Set(config.Channels.map(other => other.Number));
                     while (used.has(channel.Number)) channel.Number++;
                     config.Channels.push(channel);
                 });
                 render();
+                showState();
                 Dashboard.alert('Canales importados: ' + channels.length + '. Revísalos y pulsa Guardar.');
             }
 
-            ref('import').addEventListener('click', () => ref('file').click());
             ref('file').addEventListener('change', async event => {
                 const file = event.target.files[0];
                 event.target.value = '';
                 if (file) await importChannels(file);
-            });
-            ref('exportOne').addEventListener('click', () => {
-                const channel = config.Channels[current];
-                if (channel) exportChannels([channel], channel.Name.replace(/[\\/:*?"<>|]/g, '').trim() || 'canal');
             });
             ref('exportAll').addEventListener('click', () => exportChannels(config.Channels, 'canales'));
 
@@ -425,37 +487,91 @@
                     table.replaceChildren(...programs.map(program => el('tr', {},
                         el('td', {}, time(program.StartUtc)),
                         el('td', {}, program.Title),
-                        el('td', {}, (program.Episode ? 'T' + program.Season + 'E' + program.Episode + ' ' : '') + (program.EpisodeTitle || '')),
+                        el('td', {}, (program.Kind === 'Episode' && program.Episode ? 'T' + program.Season + 'E' + program.Episode + ' ' : '') + (program.EpisodeTitle || '')),
                         el('td', {}, kinds[program.Kind] || ''))));
                     if (!programs.length) table.textContent = 'El canal no tiene nada que emitir.';
                 };
                 const attempt = action => () => action().catch(() => Dashboard.alert('No se pudo completar la acción. Revisa el registro del servidor.'));
-                return el('div', {},
-                    button('Ver próximas 24 horas', attempt(load)),
-                    button('Ver horarios de todos', () => {
+                const again = () => confirm('¿Volver a barajar "' + channel.Name + '"? Se descarta la programación que viene y se crea otra.');
+                const box = el('div', {}, el('div', { class: 'ntv-buttons' },
+                    button('Ver horarios de todos los canales', () => {
                         if (window.NostalgiaTV) window.NostalgiaTV.openGuide();
                         else Dashboard.alert('Recarga la página para activar los horarios.');
                     }),
                     button('Volver a barajar', attempt(async () => {
+                        if (!again()) return;
                         await ApiClient.ajax({ type: 'POST', url: url('Rebuild') });
                         await load();
-                    })),
-                    table);
+                    }))),
+                    el('div', { class: 'ntv-list' }, table));
+                table.textContent = 'Cargando…';
+                const show = () => { if (opened['Programación']) load().catch(() => { table.textContent = 'No se pudo cargar. Cierra y vuelve a abrir esta sección.'; }); };
+                // The section that holds it exists only after this returns.
+                setTimeout(() => {
+                    box.closest('details')?.addEventListener('toggle', show);
+                    show();
+                });
+                return box;
             }
+
+            function showState() {
+                ref('state').textContent = changed() ? 'Hay cambios sin guardar' : '';
+            }
+
+            function readGeneral() {
+                config.VideoHeight = Number(ref('height').value);
+                config.VideoBitrateKbps = ref('bitrate').valueAsNumber;
+                config.UseHardwareEncoding = ref('hardware').checked;
+                Object.entries(switches).forEach(([name, key]) => { config[key] = ref(name).checked; });
+                config.CrtIntensity = ref('intensity').valueAsNumber;
+                config.CrtDensity = ref('density').valueAsNumber;
+            }
+
+            ref('general').addEventListener('change', readGeneral);
+            // After whatever the control itself does.
+            ['change', 'click'].forEach(name => page.addEventListener(name, () => setTimeout(showState)));
+            // The browser cannot point at a field that is out of sight.
+            ref('form').addEventListener('invalid', event => {
+                const closed = event.target.closest('details:not([open])');
+                if (closed) closed.open = true;
+                if (!general && ref('general').contains(event.target)) { general = true; render(); }
+            }, true);
+
+            // Leaving with changes asks first. Jellyfin discards the page without telling it, so these end on their own.
+            const beforeLeaving = event => {
+                if (!page.isConnected) window.removeEventListener('beforeunload', beforeLeaving);
+                else if (!page.classList.contains('hide') && changed()) event.preventDefault();
+            };
+            const beforeLink = event => {
+                if (!page.isConnected) { window.removeEventListener('click', beforeLink, true); return; }
+                const link = event.target.closest?.('a[href]');
+                if (!link || link.target === '_blank' || link.download || page.classList.contains('hide') || !changed()) return;
+                if (!confirm('Hay cambios sin guardar en NostalgiaTV. ¿Salir y perderlos?')) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+            };
+            window.addEventListener('beforeunload', beforeLeaving);
+            window.addEventListener('click', beforeLink, true);
 
             page.addEventListener('pageshow', async () => {
                 Dashboard.showLoadingMsg();
                 try {
                     config = await ApiClient.getPluginConfiguration(pluginId);
+                    stored = JSON.stringify(config);
                     saved = new Set(config.Channels.map(channel => channel.Id));
                     current = 0;
+                    general = false;
                     ref('height').value = String(config.VideoHeight);
                     ref('bitrate').value = config.VideoBitrateKbps;
                     ref('hardware').checked = config.UseHardwareEncoding;
                     Object.entries(switches).forEach(([name, key]) => { ref(name).checked = config[key]; });
                     ref('intensity').value = config.CrtIntensity;
-                    ref('density').value = config.CrtDensity;
+                    ref('density').value = Math.min(config.CrtDensity, 5);
                     render();
+                    showState();
+                } catch {
+                    ref('editor').replaceChildren(el('p', {}, 'No se pudo cargar la configuración. Recarga la página.'));
                 } finally {
                     Dashboard.hideLoadingMsg();
                 }
@@ -464,16 +580,13 @@
             ref('form').addEventListener('submit', async event => {
                 event.preventDefault();
                 Dashboard.showLoadingMsg();
-                config.VideoHeight = Number(ref('height').value);
-                config.VideoBitrateKbps = ref('bitrate').valueAsNumber;
-                config.UseHardwareEncoding = ref('hardware').checked;
-                Object.entries(switches).forEach(([name, key]) => { config[key] = ref(name).checked; });
-                config.CrtIntensity = ref('intensity').valueAsNumber;
-                config.CrtDensity = ref('density').valueAsNumber;
+                readGeneral();
                 try {
                     Dashboard.processPluginConfigurationUpdateResult(await ApiClient.updatePluginConfiguration(pluginId, config));
+                    stored = JSON.stringify(config);
                     saved = new Set(config.Channels.map(channel => channel.Id));
                     render();
+                    showState();
                 } catch {
                     Dashboard.hideLoadingMsg();
                     Dashboard.alert('No se pudo guardar.');

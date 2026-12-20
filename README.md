@@ -67,13 +67,15 @@ cuando Jellyfin actualiza la guía: al guardar la configuración o en su tarea d
 ## Horarios sobre el video
 
 Mientras ves un canal en la web, el botón de horarios (o la tecla `G`) muestra la programación de 7 días encima del
-video, que sigue reproduciéndose. Permite buscar, resaltar especiales y películas, y cambiar de canal con un clic en lo
-que está al aire. También funciona con flechas, para controles remotos.
+video, que sigue reproduciéndose. Permite buscar en el día (Enter salta a la siguiente coincidencia), resaltar especiales
+y películas, y cambiar de canal con un clic en lo que está al aire. Se cierra con Esc, con `G` o tocando el video.
+También funciona con flechas, para controles remotos.
 
 ## Imagen CRT
 
 El botón **CRT** del reproductor imita un televisor de tubo: líneas con intensidad y separación ajustables, curvatura,
-bordes oscuros y animación. Solo se aplica a estos canales, y cada navegador recuerda sus ajustes.
+bordes oscuros y animación. Trae tres estilos listos: Suave, Normal y Fuerte. La separación va de 1 a 5; en 1 las líneas
+están lo más juntas posible, una oscura y una clara. Solo se aplica a estos canales, y cada navegador recuerda sus ajustes.
 
 ## Android TV, móvil y otras apps
 
@@ -84,9 +86,10 @@ propia no admiten botones de un plugin, así que reciben ambas cosas dibujadas e
 - **Imagen CRT:** las mismas líneas, curvatura y bordes oscuros, sin la animación.
 
 **Para cambiarlos sin salir del canal**, abre el menú de subtítulos del reproductor (botón **CC**): ahí están encender o
-apagar el CRT, la intensidad y separación de las líneas, la curvatura, los bordes y la franja de horarios. El canal se
+apagar el CRT, cuatro intensidades, la separación de las líneas, la curvatura, los bordes y la franja de horarios. El canal se
 corta un momento y vuelve con el cambio. Cada dispositivo recuerda lo suyo; "Restablecer" vuelve a los valores iniciales,
-que se eligen en la página del plugin. La opción "Ninguno" del menú no cambia nada.
+que se eligen en **Ajustes generales**, en la página del plugin. A 480p solo hay dos separaciones, las que se ven parejas
+en un televisor. La opción "Ninguno" del menú no cambia nada.
 
 Está probado en Android TV. Otras apps muestran el mismo menú si permiten elegir subtítulos en vivo.
 
