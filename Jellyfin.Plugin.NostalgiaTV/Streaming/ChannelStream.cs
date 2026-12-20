@@ -26,6 +26,7 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
 
     private readonly ChannelStreamFactory _factory;
     private readonly ChannelConfiguration _channel;
+    private readonly PictureLook _look;
     private readonly BroadcastBuffer _buffer = new(Lead);
     private readonly TsPacketRewriter _rewriter = new();
     private readonly CancellationTokenSource _closing = new();
@@ -34,8 +35,9 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
     private MediaSourceInfo _mediaSource;
     private Task _broadcast = Task.CompletedTask;
 
-    internal ChannelStream(ChannelStreamFactory factory, ChannelConfiguration channel, MediaSourceInfo mediaSource, OutputSettings output)
+    internal ChannelStream(ChannelStreamFactory factory, ChannelConfiguration channel, PictureLook look, MediaSourceInfo mediaSource, OutputSettings output)
     {
+        _look = look;
         _factory = factory;
         _channel = channel;
         _mediaSource = mediaSource;
@@ -87,6 +89,7 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
         EnableStreamSharing = false;
         await _closing.CancelAsync().ConfigureAwait(false);
         await _broadcast.ConfigureAwait(false);
+        _factory.ForgetBanner(UniqueId);
     }
 
     public Stream GetStream() => _buffer.OpenReader();
@@ -178,6 +181,9 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
     /// <summary>Airs one file (or a test card) and tells up to what moment it got.</summary>
     private async Task<(Outcome Outcome, DateTime Reached)> PlayAsync(FileInput? input, DateTime fromUtc, DateTime toUtc, DateTime epoch, CancellationToken token)
     {
+        var artwork = new Artwork(
+            _factory.GetMask(_look.Crt, _output),
+            _look.Banner ? _factory.GetBanner(_channel, fromUtc, _output, UniqueId) : null);
         using var process = new Process { StartInfo = new ProcessStartInfo(_factory.FfmpegPath)
         {
             UseShellExecute = false,
@@ -185,7 +191,7 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
             RedirectStandardOutput = true,
             RedirectStandardError = true
         } };
-        foreach (var argument in FfmpegCommand.Build(_output, input, toUtc - fromUtc, fromUtc - epoch))
+        foreach (var argument in FfmpegCommand.Build(_output, input, toUtc - fromUtc, fromUtc - epoch, artwork))
         {
             process.StartInfo.ArgumentList.Add(argument);
         }

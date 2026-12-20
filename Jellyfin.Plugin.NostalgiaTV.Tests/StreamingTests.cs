@@ -71,6 +71,39 @@ public class StreamingTests
         Assert.Equal(expected, AudioTrackPicker.Pick(tracks, preference));
     }
 
+    [Fact]
+    public void The_crt_mask_darkens_lines_and_corners_but_not_the_center()
+    {
+        var look = new CrtLook(Curvature: true, Vignette: true, Intensity: 20, Density: 2);
+
+        Assert.Equal(0.2, CrtMask.Darkness(look, 640, 360, 1280, 720), 2);
+        Assert.Equal(0, CrtMask.Darkness(look, 640, 362, 1280, 720), 2);
+        Assert.True(CrtMask.Darkness(look, 0, 1, 1280, 720) > 0.8);
+        Assert.Equal(0, CrtMask.Darkness(new CrtLook(false, false, 0, 2), 0, 0, 1280, 720));
+    }
+
+    [Fact]
+    public void The_banner_is_a_png_as_wide_as_the_picture_even_with_long_titles()
+    {
+        var png = ScheduleBanner.Create(1, "Simpson TV Clásico", [new(DateTime.Now, new string('Ñ', 300), null), new(DateTime.Now, "Los Simpson", "T1E1")], 1280, 720);
+
+        using var image = SkiaSharp.SKBitmap.Decode(png);
+        Assert.Equal(1280, image.Width);
+        Assert.InRange(image.Height, 150, 360);
+    }
+
+    [Fact]
+    public void Overlays_use_the_inputs_that_follow_the_silent_track()
+    {
+        var output = new OutputSettings(720, 4000, MediaBrowser.Model.Entities.HardwareAccelerationType.none, null);
+        string Filter(FileInput input) => FfmpegCommand.Build(output, input, TimeSpan.FromMinutes(1), TimeSpan.Zero, new Artwork("m.pam", "b.png"))
+            .SkipWhile(argument => argument != "-filter_complex").Skip(1).First();
+
+        Assert.Contains("[picture][1:v]", Filter(new FileInput("a.mkv", TimeSpan.Zero, 0)));
+        Assert.Contains("[framed][2:v]", Filter(new FileInput("a.mkv", TimeSpan.Zero, 0)));
+        Assert.Contains("[framed][3:v]", Filter(new FileInput("a.mkv", TimeSpan.Zero, null)));
+    }
+
     private static byte[] Packets(params byte[] counters) => counters.SelectMany(counter =>
     {
         var packet = new byte[188];

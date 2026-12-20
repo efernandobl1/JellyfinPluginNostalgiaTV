@@ -449,7 +449,8 @@
                 const item = session?.NowPlayingItem;
                 if (item) {
                     const existing = page.querySelector('.btnNostalgiaGuide');
-                    if (!rows.some(row => row.ItemId === item.Id)) {
+                    const channel = rows.find(row => row.ItemId === item.Id);
+                    if (!channel) {
                         existing?.remove();
                         page.querySelector('.btnNostalgiaCrt')?.remove();
                         document.querySelector('#ntvCrt')?.remove();
@@ -457,14 +458,14 @@
                     }
                     if (!existing) {
                         page.querySelector('.osdTimeText')?.after(
-                            el('button', {
+                            channel.CrtInVideo ? '' : el('button', {
                                 type: 'button', className: 'btnNostalgiaCrt autoSize paper-icon-button-light', title: 'Imagen CRT', 'aria-label': 'Imagen CRT', onclick: toggleCrtPanel
                             }, 'CRT'),
                             el('button', {
                                 type: 'button', className: 'btnNostalgiaGuide autoSize paper-icon-button-light', title: 'Horarios (G)', 'aria-label': 'Horarios', onclick: open
                             }, el('span', { className: 'xlargePaperIconButton material-icons calendar_view_day', 'aria-hidden': 'true' })));
                     }
-                    drawCrt();
+                    if (!channel.CrtInVideo) drawCrt();
                     return;
                 }
             } catch { /* Not ready yet, or no access to Live TV. */ }

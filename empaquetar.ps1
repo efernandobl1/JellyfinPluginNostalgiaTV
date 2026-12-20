@@ -1,4 +1,4 @@
-# Genera en "dist" el zip del plugin y agrega la versión a manifest.json, que Jellyfin lee como repositorio de plugins.
+﻿# Genera en "dist" el zip del plugin y agrega la versión a manifest.json, que Jellyfin lee como repositorio de plugins.
 # BaseUrl es la dirección web donde se publicará el zip; sin ella, la versión correspondiente en GitHub.
 param([string]$BaseUrl)
 
@@ -13,7 +13,7 @@ if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar.' }
 $version = $settings.Project.PropertyGroup.Version
 $targetAbi = $settings.Project.PropertyGroup.JellyfinVersion + '.0'
 $timestamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-$changelog = 'Filtros CRT, historia y fechas del canal, peliculas de cada serie y limites por dia, semana y serie.'
+$changelog = 'Imagen CRT y horarios tambien en Android TV, movil y otras apps, dibujados en el video.'
 if (-not $BaseUrl) { $BaseUrl = "https://github.com/efernandobl1/JellyfinPluginNostalgiaTV/releases/download/v$version" }
 $plugin = [ordered]@{
     guid = '7c1f0f0e-6c0b-4d0a-9a5e-2b7f4e3d9c15'

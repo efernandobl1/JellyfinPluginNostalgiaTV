@@ -23,6 +23,11 @@ internal sealed record OutputSettings(int Height, int VideoBitrateKbps, Hardware
     public bool IsHardware => VideoEncoder != "libx264";
 }
 
+/// <summary>Images laid over the program.</summary>
+/// <param name="Mask">As big as the picture, on every frame.</param>
+/// <param name="Banner">As wide as the picture; slides in at the bottom when the program starts.</param>
+internal sealed record Artwork(string? Mask = null, string? Banner = null);
+
 /// <param name="AudioIndex">Position among the file's audio tracks; null when it has none.</param>
 internal sealed record FileInput(string Path, TimeSpan Seek, int? AudioIndex);
 
@@ -38,11 +43,14 @@ internal static class FfmpegCommand
     /// </summary>
     private static readonly TimeSpan AudioMargin = TimeSpan.FromMilliseconds(43);
 
+    /// <summary>When the banner enters and leaves, and how long each movement takes.</summary>
+    private const string BannerPosition = "H-h*clip(min((t-2)/0.5\\,(16-t)/0.5)\\,0\\,1)";
+
     /// <param name="input">Null for a test card.</param>
     /// <param name="duration">Exact length of the output.</param>
     /// <param name="timestamp">Timestamp of the first frame within the whole broadcast.</param>
     /// <remarks>Must be at least <see cref="AudioMargin"/> long.</remarks>
-    public static List<string> Build(OutputSettings output, FileInput? input, TimeSpan duration, TimeSpan timestamp)
+    public static List<string> Build(OutputSettings output, FileInput? input, TimeSpan duration, TimeSpan timestamp, Artwork? artwork = null)
     {
         var size = $"{output.Width}:{output.Height}";
         List<string> args = ["-hide_banner", "-loglevel", "error", "-nostdin"];
@@ -67,11 +75,26 @@ internal static class FfmpegCommand
             audioMap = "1:a:0";
         }
 
+        // Single images: ffmpeg repeats them for as long as the program lasts.
+        var overlays = string.Empty;
+        var images = input?.AudioIndex is null ? 2 : 1;
+        if (artwork?.Banner is { } banner)
+        {
+            args.AddRange(["-i", $"file:{banner}"]);
+            overlays += $"[picture];[picture][{images++}:v]overlay=0:{BannerPosition}:enable=lt(t\\,16)";
+        }
+
+        if (artwork?.Mask is { } mask)
+        {
+            args.AddRange(["-i", $"file:{mask}"]);
+            overlays += $"[framed];[framed][{images}:v]overlay=0:0";
+        }
+
         // Square pixels first (DVD rips), then fit in 16:9. Both streams are extended when the file falls
         // short of its stated length, so the next program always starts on time.
-        var video = "yadif=deint=interlaced,scale=iw*sar:ih,setsar=1,"
+        var video = "[0:V:0]yadif=deint=interlaced,scale=iw*sar:ih,setsar=1,"
             + $"scale={size}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={size}:(ow-iw)/2:(oh-ih)/2,setsar=1,"
-            + $"fps={OutputSettings.FrameRate},tpad=stop=-1:stop_mode=clone,format={(output.IsHardware ? "nv12" : "yuv420p")}";
+            + $"fps={OutputSettings.FrameRate},tpad=stop=-1:stop_mode=clone{overlays},format={(output.IsHardware ? "nv12" : "yuv420p")}";
         if (output.Hardware == HardwareAccelerationType.vaapi)
         {
             video += ",hwupload";
@@ -79,8 +102,7 @@ internal static class FfmpegCommand
 
         args.AddRange(
         [
-            "-map", "0:V:0", "-map", audioMap, "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
-            "-vf", video,
+            "-filter_complex", video + "[video]", "-map", "[video]", "-map", audioMap, "-sn", "-dn", "-map_metadata", "-1", "-map_chapters", "-1",
             "-af", $"aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,apad,atrim=end={Seconds(duration - AudioMargin)}",
             "-t", Seconds(duration),
             "-c:v", output.VideoEncoder

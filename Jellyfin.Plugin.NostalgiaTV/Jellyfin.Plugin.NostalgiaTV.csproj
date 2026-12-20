@@ -3,7 +3,7 @@
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.3.0.0</Version>
+    <Version>0.4.0.0</Version>
     <!-- Keeps the path of the build computer out of the published file. -->
     <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
     <JellyfinVersion>10.11.0</JellyfinVersion>
@@ -12,11 +12,13 @@
     <!-- Compile-time only: the server provides these assemblies. Do not ship them with the plugin. -->
     <PackageReference Include="Jellyfin.Controller" Version="$(JellyfinVersion)" />
     <PackageReference Include="Jellyfin.Model" Version="$(JellyfinVersion)" />
+    <PackageReference Include="SkiaSharp" Version="3.116.1" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Configuration\configPage.html" />
     <EmbeddedResource Include="Web\guide.js" />
+    <EmbeddedResource Include="Streaming\Fonts\vt323.ttf" />
     <InternalsVisibleTo Include="Jellyfin.Plugin.NostalgiaTV.Tests" />
   </ItemGroup>
 </Project>

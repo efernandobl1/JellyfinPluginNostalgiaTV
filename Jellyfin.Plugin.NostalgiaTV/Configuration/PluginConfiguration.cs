@@ -15,6 +15,22 @@ public sealed class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Encode with the hardware selected in the server's playback settings.</summary>
     public bool UseHardwareEncoding { get; set; } = true;
+
+    /// <summary>Draw the CRT look in the picture for apps other than the web client, which draws its own.</summary>
+    public bool CrtInApps { get; set; } = true;
+
+    public bool CrtCurvature { get; set; } = true;
+
+    public bool CrtVignette { get; set; } = true;
+
+    /// <summary>Darkness of the lines, 0 to 100.</summary>
+    public int CrtIntensity { get; set; } = 20;
+
+    /// <summary>Separation of the lines, 1 to 10.</summary>
+    public int CrtDensity { get; set; } = 2;
+
+    /// <summary>Show what is on and what comes next when a program starts, also only in those apps.</summary>
+    public bool BannerInApps { get; set; } = true;
 }
 
 public class ChannelConfiguration

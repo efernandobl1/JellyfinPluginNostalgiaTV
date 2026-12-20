@@ -1,5 +1,6 @@
 using Jellyfin.Plugin.NostalgiaTV.LiveTv;
 using Jellyfin.Plugin.NostalgiaTV.Scheduling;
+using Jellyfin.Plugin.NostalgiaTV.Streaming;
 using MediaBrowser.Common.Api;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
@@ -27,14 +28,15 @@ public sealed record GuideProgram(
     }
 }
 
+/// <param name="CrtInVideo">The app that asks already receives the CRT look inside the video.</param>
 /// <param name="ItemId">The channel in Jellyfin's Live TV; null until the guide has been refreshed.</param>
-public sealed record GuideChannel(Guid Id, Guid? ItemId, int Number, string Name, string History, string StartDate, string EndDate, List<GuideProgram> Programs);
+public sealed record GuideChannel(Guid Id, Guid? ItemId, int Number, string Name, string History, string StartDate, string EndDate, bool CrtInVideo, List<GuideProgram> Programs);
 
 /// <summary>What every channel airs, for the schedule shown over the player.</summary>
 [ApiController]
 [Authorize(Policy = Policies.LiveTvAccess)]
 [Route("NostalgiaTV/Guide")]
-public sealed class GuideController(ScheduleService schedules, ILibraryManager libraryManager) : ControllerBase
+public sealed class GuideController(ScheduleService schedules, ChannelStreamFactory streams, ILibraryManager libraryManager) : ControllerBase
 {
     private static readonly TimeSpan MaximumRange = TimeSpan.FromDays(2);
 
@@ -46,6 +48,7 @@ public sealed class GuideController(ScheduleService schedules, ILibraryManager l
             return BadRequest("The range must be between 0 and 2 days.");
         }
 
+        var crtInVideo = streams.LookForCurrentApp().Crt is not null;
         return Plugin.Instance.Configuration.Channels.Where(channel => channel.Enabled).OrderBy(channel => channel.Number)
             .Select(channel => new GuideChannel(
                 channel.Id,
@@ -55,6 +58,7 @@ public sealed class GuideController(ScheduleService schedules, ILibraryManager l
                 channel.History,
                 channel.StartDate,
                 channel.EndDate,
+                crtInVideo,
                 [.. schedules.GetPrograms(channel, start.UtcDateTime, end.UtcDateTime).Select(program => GuideProgram.From(program, libraryManager))]))
             .ToList();
     }

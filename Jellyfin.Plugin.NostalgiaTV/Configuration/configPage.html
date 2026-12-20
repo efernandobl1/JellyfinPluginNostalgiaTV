@@ -57,6 +57,26 @@
                     <div class="fieldDescription checkboxFieldDescription">Usa la elegida en Reproducción. Si falla, el canal sigue por software.</div>
                 </div>
 
+                <h2>Android TV, móvil y otras apps</h2>
+                <div class="fieldDescription">Estas apps no admiten botones de un plugin, así que el efecto y los horarios van dibujados en el video. En la web, cada persona los maneja desde el reproductor.</div>
+                <div class="ntv-checks">
+                    <label><input type="checkbox" data-ref="banner"><span>Mostrar qué sigue al sintonizar y al empezar cada programa</span></label>
+                </div>
+                <div class="ntv-checks">
+                    <label><input type="checkbox" data-ref="crt"><span>Imagen CRT</span></label>
+                    <label><input type="checkbox" data-ref="curvature"><span>Curvatura</span></label>
+                    <label><input type="checkbox" data-ref="vignette"><span>Oscurecer bordes</span></label>
+                </div>
+                <div class="ntv-row" style="margin-top: 1em">
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" min="0" max="100" required data-ref="intensity" label="Intensidad de las líneas (%)">
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" min="1" max="10" required data-ref="density" label="Separación de las líneas (1 a 10)">
+                    </div>
+                </div>
+                <div class="fieldDescription">Los cambios se ven al volver a sintonizar el canal.</div>
+
                 <button is="emby-button" type="submit" class="raised button-submit block"><span>Guardar</span></button>
             </form>
         </div>
@@ -68,6 +88,7 @@
             const page = document.querySelector('#NostalgiaTVPage');
             const pluginId = '7c1f0f0e-6c0b-4d0a-9a5e-2b7f4e3d9c15';
             const ref = name => page.querySelector('[data-ref="' + name + '"]');
+            const switches = { banner: 'BannerInApps', crt: 'CrtInApps', curvature: 'CrtCurvature', vignette: 'CrtVignette' };
             let config;
             let current = 0;
             let saved = new Set();
@@ -431,6 +452,9 @@
                     ref('height').value = String(config.VideoHeight);
                     ref('bitrate').value = config.VideoBitrateKbps;
                     ref('hardware').checked = config.UseHardwareEncoding;
+                    Object.entries(switches).forEach(([name, key]) => { ref(name).checked = config[key]; });
+                    ref('intensity').value = config.CrtIntensity;
+                    ref('density').value = config.CrtDensity;
                     render();
                 } finally {
                     Dashboard.hideLoadingMsg();
@@ -443,6 +467,9 @@
                 config.VideoHeight = Number(ref('height').value);
                 config.VideoBitrateKbps = ref('bitrate').valueAsNumber;
                 config.UseHardwareEncoding = ref('hardware').checked;
+                Object.entries(switches).forEach(([name, key]) => { config[key] = ref(name).checked; });
+                config.CrtIntensity = ref('intensity').valueAsNumber;
+                config.CrtDensity = ref('density').valueAsNumber;
                 try {
                     Dashboard.processPluginConfigurationUpdateResult(await ApiClient.updatePluginConfiguration(pluginId, config));
                     saved = new Set(config.Channels.map(channel => channel.Id));

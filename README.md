@@ -3,7 +3,7 @@
 Convierte tus series, especiales y películas en canales de televisión que nunca paran. Los canales
 aparecen en **TV en vivo**, con su guía, y usan la biblioteca, los usuarios y el reproductor de Jellyfin.
 
-Funciona con Jellyfin **10.11.x**; probado en 10.11.11 sobre Windows. Jellyfin 12 necesita recompilarlo contra sus paquetes.
+Funciona con Jellyfin **10.11.x**; probado en 10.11.11 sobre Windows, con la web y la app oficial de Android TV 0.20.2. Jellyfin 12 necesita recompilarlo contra sus paquetes.
 
 ## Instalar
 
@@ -23,9 +23,9 @@ Funciona con Jellyfin **10.11.x**; probado en 10.11.11 sobre Windows. Jellyfin 1
 Descarga el zip de la [última versión](https://github.com/efernandobl1/JellyfinPluginNostalgiaTV/releases/latest) y, en su carpeta:
 
 ```bash
-sudo mkdir -p /var/lib/jellyfin/plugins/NostalgiaTV_0.3.0.0
-sudo unzip -o nostalgiatv_0.3.0.0.zip -d /var/lib/jellyfin/plugins/NostalgiaTV_0.3.0.0
-sudo chown -R jellyfin:jellyfin /var/lib/jellyfin/plugins/NostalgiaTV_0.3.0.0
+sudo mkdir -p /var/lib/jellyfin/plugins/NostalgiaTV_0.4.0.0
+sudo unzip -o nostalgiatv_0.4.0.0.zip -d /var/lib/jellyfin/plugins/NostalgiaTV_0.4.0.0
+sudo chown -R jellyfin:jellyfin /var/lib/jellyfin/plugins/NostalgiaTV_0.4.0.0
 sudo systemctl restart jellyfin
 ```
 
@@ -33,7 +33,7 @@ Con Docker, la carpeta es `plugins` dentro del volumen `/config`.
 
 ### A mano, en Windows
 
-Con Jellyfin detenido, descomprime el zip en `%LOCALAPPDATA%\jellyfin\plugins\NostalgiaTV_0.3.0.0`, o en la carpeta
+Con Jellyfin detenido, descomprime el zip en `%LOCALAPPDATA%\jellyfin\plugins\NostalgiaTV_0.4.0.0`, o en la carpeta
 `plugins` de los datos del servidor si elegiste otra.
 
 Después, abre **Panel de control → NostalgiaTV**.
@@ -75,10 +75,19 @@ que está al aire. También funciona con flechas, para controles remotos.
 El botón **CRT** del reproductor imita un televisor de tubo: líneas con intensidad y separación ajustables, curvatura,
 bordes oscuros y animación. Solo se aplica a estos canales, y cada navegador recuerda sus ajustes.
 
-## Dónde se ven los extras
+## Android TV, móvil y otras apps
 
-Los horarios y la imagen CRT se añaden a la web de Jellyfin al servirla, sin modificar sus archivos. Las
-aplicaciones con interfaz propia, como la de Android TV, no los muestran: ahí se usa la guía de TV en vivo.
+La web recibe el video limpio y cada persona maneja los horarios y el CRT desde el reproductor. Las apps con interfaz
+propia no admiten botones de un plugin, así que reciben ambas cosas dibujadas en el video:
+
+- **Horarios:** al sintonizar y al empezar cada programa, una franja muestra unos segundos qué hay ahora y qué sigue.
+- **Imagen CRT:** las mismas líneas, curvatura y bordes oscuros, sin la animación.
+
+Se ajustan o apagan para todas esas apps en la página del plugin, y el cambio se ve al volver a sintonizar.
+
+La app de Android TV trae además su propia guía sobre el video: pulsa OK y elige el botón con forma de lista, junto a pausa.
+
+Un canal visto a la vez en la web y en una app usa dos codificaciones, una por cada imagen.
 
 ## Compartir canales
 
@@ -107,7 +116,7 @@ canal sigue con su propia mezcla. "Volver a barajar" descarta la programación i
 ## Emisión
 
 Todo se convierte al mismo formato (H.264 y AAC, 16:9), así el cambio de episodio no se nota. Solo se codifica mientras
-alguien mira, y todos los espectadores de un canal comparten una codificación. Usa la aceleración por hardware elegida
+alguien mira, y los espectadores de un canal comparten la codificación. Usa la aceleración por hardware elegida
 en Jellyfin y pasa a software si falla. Un archivo dañado se reemplaza por una carta de ajuste.
 
 No se emiten discos (ISO, BDMV) ni archivos `.strm`. Los canales no se pueden pausar a largo plazo ni grabar.
@@ -130,3 +139,5 @@ una clave de traducción.
 ## Licencia
 
 GPL-3.0, como las bibliotecas de Jellyfin que usa. El repositorio no incluye videos, logos ni música de ningún canal.
+
+La franja de horarios usa la fuente VT323, con licencia SIL Open Font (`Streaming/Fonts/OFL.txt`).

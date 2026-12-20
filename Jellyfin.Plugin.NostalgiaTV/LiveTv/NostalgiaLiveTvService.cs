@@ -52,7 +52,7 @@ public sealed class NostalgiaLiveTvService(ScheduleService schedules, ChannelStr
     }
 
     public Task<List<MediaSourceInfo>> GetChannelStreamMediaSources(string channelId, CancellationToken cancellationToken) =>
-        Task.FromResult<List<MediaSourceInfo>>([streams.CreateMediaSource(FindChannel(channelId))]);
+        Task.FromResult<List<MediaSourceInfo>>([streams.CreateMediaSource(FindChannel(channelId), streams.LookForCurrentApp())]);
 
     public async Task<ILiveStream> GetChannelStreamWithDirectStreamProvider(
         string channelId,
@@ -60,16 +60,19 @@ public sealed class NostalgiaLiveTvService(ScheduleService schedules, ChannelStr
         List<ILiveStream> currentLiveStreams,
         CancellationToken cancellationToken)
     {
-        // Everyone watching a channel shares one encoder, like viewers of a real broadcast.
+        // Everyone watching a channel shares one encoder, like viewers of a real broadcast, unless their apps need different pictures.
+        var channel = FindChannel(channelId);
+        var look = streams.LookForCurrentApp();
+        var sourceId = ChannelStreamFactory.SourceId(channel.Id, look);
         var shared = currentLiveStreams.OfType<ChannelStream>()
-            .FirstOrDefault(stream => stream.OriginalStreamId == channelId && stream.EnableStreamSharing);
+            .FirstOrDefault(stream => stream.OriginalStreamId == sourceId && stream.EnableStreamSharing);
         if (shared is not null)
         {
             shared.ConsumerCount++;
             return shared;
         }
 
-        var opened = streams.Create(FindChannel(channelId));
+        var opened = streams.Create(channel, look);
         try
         {
             await opened.Open(cancellationToken).ConfigureAwait(false);

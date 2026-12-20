@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using Jellyfin.Plugin.NostalgiaTV.Configuration;
 using Jellyfin.Plugin.NostalgiaTV.LiveTv;
 using Jellyfin.Plugin.NostalgiaTV.Scheduling;
@@ -5,14 +8,19 @@ using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Configuration;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.MediaEncoding;
 using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.MediaInfo;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.NostalgiaTV.Streaming;
+
+/// <summary>What is drawn in the picture of a channel. Viewers who need the same one share the encoder.</summary>
+internal sealed record PictureLook(CrtLook? Crt, bool Banner);
 
 public sealed class ChannelStreamFactory(
     ScheduleService schedules,
@@ -20,26 +28,48 @@ public sealed class ChannelStreamFactory(
     IMediaEncoder mediaEncoder,
     IServerConfigurationManager serverConfiguration,
     IServerApplicationHost applicationHost,
+    IHttpContextAccessor httpContext,
     ILogger<ChannelStream> logger)
 {
     internal string FfmpegPath => mediaEncoder.EncoderPath;
 
     internal ILogger Logger => logger;
 
-    internal ChannelStream Create(ChannelConfiguration channel)
+    /// <summary>
+    /// The picture for the app that made the current request. The web client draws schedule and CRT by itself,
+    /// so that each viewer can adjust them; other apps cannot be extended and get them inside the video.
+    /// </summary>
+    internal PictureLook LookForCurrentApp()
     {
-        var stream = new ChannelStream(this, channel, CreateMediaSource(channel), CreateOutputSettings());
+        var client = httpContext.HttpContext?.User.FindFirst("Jellyfin-Client")?.Value;
+        var settings = Plugin.Instance.Configuration;
+        if (client == "Jellyfin Web")
+        {
+            return new PictureLook(null, false);
+        }
+
+        var crt = new CrtLook(settings.CrtCurvature, settings.CrtVignette, Math.Clamp(settings.CrtIntensity, 0, 100), Math.Clamp(settings.CrtDensity, 1, 10));
+        return new PictureLook(settings.CrtInApps ? crt : null, settings.BannerInApps);
+    }
+
+    /// <summary>Jellyfin keeps one open stream per source id, so every look needs its own.</summary>
+    internal static string SourceId(Guid channelId, PictureLook look) =>
+        new Guid(MD5.HashData(Encoding.UTF8.GetBytes($"{channelId:N} {look}"))).ToString("N");
+
+    internal ChannelStream Create(ChannelConfiguration channel, PictureLook look)
+    {
+        var stream = new ChannelStream(this, channel, look, CreateMediaSource(channel, look), CreateOutputSettings());
         stream.MediaSource.Path = $"{applicationHost.GetApiUrlForLocalAccess()}/LiveTv/LiveStreamFiles/{stream.UniqueId}/stream.ts";
         return stream;
     }
 
     /// <summary>The format is known beforehand, so Jellyfin does not need to spend seconds probing it.</summary>
-    internal MediaSourceInfo CreateMediaSource(ChannelConfiguration channel)
+    internal MediaSourceInfo CreateMediaSource(ChannelConfiguration channel, PictureLook look)
     {
         var output = CreateOutputSettings();
         return new MediaSourceInfo
         {
-            Id = NostalgiaLiveTvService.ChannelKey(channel.Id),
+            Id = SourceId(channel.Id, look),
             Name = channel.Name,
             Protocol = MediaProtocol.Http,
             Container = "ts",
@@ -105,6 +135,76 @@ public sealed class ChannelStreamFactory(
             .OrderBy(stream => stream.Index).ToList();
         return new FileInput(video.Path, seek, AudioTrackPicker.Pick(audio, channel.AudioPreference));
     }
+
+    internal string? GetMask(CrtLook? look, OutputSettings output)
+    {
+        if (look is null)
+        {
+            return null;
+        }
+
+        var file = Path.Combine(ArtworkFolder(), string.Create(CultureInfo.InvariantCulture,
+            $"crt-{output.Width}x{output.Height}-{(look.Curvature ? 1 : 0)}{(look.Vignette ? 1 : 0)}-{look.Intensity}-{look.Density}.pam"));
+        if (!File.Exists(file))
+        {
+            // Written apart first: another channel may be starting with the same mask.
+            var draft = $"{file}.{Guid.NewGuid():N}";
+            File.WriteAllBytes(draft, CrtMask.Create(look, output.Width, output.Height));
+            File.Move(draft, file, true);
+        }
+
+        return file;
+    }
+
+    /// <summary>Draws the banner for what starts at <paramref name="airTime"/>. Null if it is not possible: the channel matters more.</summary>
+    internal string? GetBanner(ChannelConfiguration channel, DateTime airTime, OutputSettings output, string streamId)
+    {
+        try
+        {
+            var programs = schedules.GetPrograms(channel, airTime, airTime.AddHours(12)).Take(4).Select(program =>
+            {
+                var item = libraryManager.GetItemById(program.ItemId);
+                var episode = item as Episode;
+                var detail = program.Kind switch
+                {
+                    ProgramKind.Movie => "Película",
+                    ProgramKind.Special => $"Especial: {item?.Name}",
+                    _ => episode?.IndexNumber is null ? item?.Name : $"T{episode.ParentIndexNumber}E{episode.IndexNumber} {episode.Name}"
+                };
+                return new BannerProgram(program.StartUtc.ToLocalTime(), episode?.SeriesName ?? item?.Name ?? string.Empty, detail);
+            }).ToList();
+            var file = BannerFile(streamId);
+            File.WriteAllBytes(file, ScheduleBanner.Create(channel.Number, channel.Name, programs, output.Width, output.Height));
+            return file;
+        }
+        catch (Exception error)
+        {
+            logger.LogWarning(error, "Could not draw the schedule of channel {Channel}", channel.Name);
+            return null;
+        }
+    }
+
+    /// <summary>Also sweeps the ones that could not be deleted in their day.</summary>
+    internal void ForgetBanner(string streamId)
+    {
+        var mine = BannerFile(streamId);
+        foreach (var file in Directory.GetFiles(ArtworkFolder(), "banner-*.png")
+            .Where(file => file == mine || File.GetLastWriteTimeUtc(file) < DateTime.UtcNow.AddDays(-2)))
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (IOException)
+            {
+                // Windows may hold it for a moment after ffmpeg ends.
+            }
+        }
+    }
+
+    private string BannerFile(string streamId) => Path.Combine(ArtworkFolder(), $"banner-{streamId}.png");
+
+    private string ArtworkFolder() => Directory.CreateDirectory(Path.Combine(serverConfiguration.ApplicationPaths.CachePath, "nostalgiatv")).FullName;
 
     private OutputSettings CreateOutputSettings()
     {

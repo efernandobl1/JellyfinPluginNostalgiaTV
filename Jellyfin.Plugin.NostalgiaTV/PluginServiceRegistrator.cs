@@ -15,6 +15,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
 {
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
+        serviceCollection.AddHttpContextAccessor();
         serviceCollection.AddSingleton<LibraryMatcher>();
         serviceCollection.AddSingleton<ChannelPackager>();
         serviceCollection.AddSingleton<ChannelCatalog>();
