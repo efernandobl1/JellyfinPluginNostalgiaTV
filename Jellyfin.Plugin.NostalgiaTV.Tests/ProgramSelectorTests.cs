@@ -144,6 +144,32 @@ public class ProgramSelectorTests
     }
 
     [Fact]
+    public void Every_series_airs_as_often_whatever_its_length()
+    {
+        int[] lengths = [10, 13, 26, 52, 100, 300, 600, 20, 40, 80];
+        var catalog = lengths.SelectMany(Episodes).ToList();
+        var programs = Run(catalog, days: 60, rules: new SelectorRules(new Quota(0), new Quota(0), NoRepeatHours: 24));
+
+        var fair = programs.Count / (double)lengths.Length;
+        Assert.All(programs.GroupBy(program => program.SeriesId), series => Assert.InRange(series.Count(), fair * 0.85, fair * 1.1));
+        Assert.All(GapsBetweenRepeats(programs), gap => Assert.True(gap >= TimeSpan.FromHours(24), $"Repeated after {gap}"));
+        foreach (var cycle in programs.GroupBy(program => (program.SeriesId, program.Cycle)))
+        {
+            Assert.Equal(cycle.Count(), cycle.Select(program => program.ItemId).Distinct().Count());
+        }
+    }
+
+    [Fact]
+    public void A_series_too_short_for_the_rest_sits_out()
+    {
+        var shortSeries = Episodes(3);
+        var programs = Run([.. shortSeries, .. Episodes(400)], days: 20, rules: new SelectorRules(new Quota(0), new Quota(0), NoRepeatHours: 24));
+
+        Assert.All(GapsBetweenRepeats(programs), gap => Assert.True(gap >= TimeSpan.FromHours(24), $"Repeated after {gap}"));
+        Assert.True(programs.Count(program => program.SeriesId == shortSeries[0].SeriesId) >= 40);
+    }
+
+    [Fact]
     public void A_restart_continues_the_same_cycle()
     {
         var catalog = Episodes(200);

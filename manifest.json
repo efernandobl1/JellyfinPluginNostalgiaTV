@@ -8,6 +8,14 @@
         "category":  "LiveTV",
         "versions":  [
                          {
+                             "version":  "0.7.0.0",
+                             "changelog":  "Todas las series tienen la misma probabilidad de salir, sin importar cuantos episodios tengan. Importar canales listos desde GitHub o con un enlace.",
+                             "targetAbi":  "10.11.0.0",
+                             "sourceUrl":  "https://github.com/efernandobl1/JellyfinPluginNostalgiaTV/releases/download/v0.7.0.0/nostalgiatv_0.7.0.0.zip",
+                             "checksum":  "92150bebcc08a5e7fe700c0af697f79c",
+                             "timestamp":  "2026-12-20T15:55:27Z"
+                         },
+                         {
                              "version":  "0.6.0.0",
                              "changelog":  "Interfaz renovada: horarios mas claros y con busqueda, lineas CRT parejas en cualquier pantalla, estilos CRT, franja de TV mas pequena y configuracion por secciones.",
                              "targetAbi":  "10.11.0.0",

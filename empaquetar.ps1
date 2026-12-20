@@ -13,7 +13,7 @@ if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar.' }
 $version = $settings.Project.PropertyGroup.Version
 $targetAbi = $settings.Project.PropertyGroup.JellyfinVersion + '.0'
 $timestamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-$changelog = 'Interfaz renovada: horarios mas claros y con busqueda, lineas CRT parejas en cualquier pantalla, estilos CRT, franja de TV mas pequena y configuracion por secciones.'
+$changelog = 'Todas las series tienen la misma probabilidad de salir, sin importar cuantos episodios tengan. Importar canales listos desde GitHub o con un enlace.'
 if (-not $BaseUrl) { $BaseUrl = "https://github.com/efernandobl1/JellyfinPluginNostalgiaTV/releases/download/v$version" }
 $plugin = [ordered]@{
     guid = '7c1f0f0e-6c0b-4d0a-9a5e-2b7f4e3d9c15'

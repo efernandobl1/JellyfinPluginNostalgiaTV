@@ -159,9 +159,11 @@ public sealed class ScheduleService(ChannelCatalog library, IApplicationPaths pa
     {
         // Read the cycle from what already aired: future programs may belong to a later one, and a rebuild drops them.
         var current = schedule.Programs.Where(program => program.StartUtc <= now)
-            .GroupBy(program => program.Kind).ToDictionary(group => group.Key, group => group.Max(program => program.Cycle));
+            .GroupBy(GroupOf).ToDictionary(group => group.Key, group => group.Max(program => program.Cycle));
         var oldest = now - ProgramSelector.History;
-        schedule.Programs.RemoveAll(program => program.EndUtc < oldest && program.Cycle < current.GetValueOrDefault(program.Kind));
+        schedule.Programs.RemoveAll(program => program.EndUtc < oldest && program.Cycle < current.GetValueOrDefault(GroupOf(program)));
+
+        static (ProgramKind, Guid) GroupOf(ScheduledProgram program) => ProgramSelector.GroupOf(program.Kind, program.SeriesId);
     }
 
     private static SelectorRules RulesOf(ChannelConfiguration channel) => new(
@@ -172,7 +174,8 @@ public sealed class ScheduleService(ChannelCatalog library, IApplicationPaths pa
 
     private static string Signature(ChannelConfiguration channel, List<CatalogItem> catalog)
     {
-        var text = new StringBuilder().Append(RulesOf(channel));
+        // The prefix changes with the way of mixing, so that an update also applies to what was already scheduled.
+        var text = new StringBuilder("by series|").Append(RulesOf(channel));
         foreach (var item in catalog)
         {
             text.Append('|').Append(item.Id).Append(':').Append(item.Kind).Append(':').Append(item.Duration.Ticks).Append(':').Append(item.Holiday);

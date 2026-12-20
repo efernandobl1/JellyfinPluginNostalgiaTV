@@ -55,10 +55,11 @@
 
             <div class="ntv-tabs" data-ref="tabs"></div>
 
-            <input type="file" accept=".json,application/json" data-ref="file" hidden>
+            <input type="file" accept=".json,application/json" data-ref="file" multiple hidden>
 
             <form data-ref="form">
                 <div data-ref="editor"></div>
+                <div data-ref="importer" hidden></div>
 
                 <div data-ref="general" hidden>
                 <h2>Calidad de emisión</h2>
@@ -103,7 +104,7 @@
                 <div class="fieldDescription">Los cambios se ven al volver a sintonizar el canal, salvo en los dispositivos que ya eligieron los suyos.</div>
 
                 <h2>Copia de los canales</h2>
-                <div class="fieldDescription">Un archivo con todos los canales: logo, series, películas, mezcla y programación. Para traerlo a otro servidor, usa Importar.</div>
+                <div class="fieldDescription">Un archivo con todos los canales: logo, series, películas, mezcla y programación. Para traerlo a otro servidor, usa Importar canales.</div>
                 <div class="ntv-buttons"><button type="button" class="raised emby-button" data-ref="exportAll"><span>Exportar todos</span></button></div>
                 </div>
 
@@ -126,7 +127,9 @@
             let current = 0;
             let saved = new Set();
             let general = false;
+            let importing = false;
             let stored = '';
+            const examples = 'https://raw.githubusercontent.com/efernandobl1/JellyfinPluginNostalgiaTV/main/examples/';
             const opened = { Canal: true, Series: true, 'Otras películas': true };
 
             // Builds DOM nodes; text is always set as text, never parsed as HTML. They borrow Jellyfin's CSS classes
@@ -192,7 +195,7 @@
                     NoRepeatHours: 24, SeasonalPrograms: true
                 });
                 current = config.Channels.length - 1;
-                general = false;
+                general = importing = false;
                 render();
                 ref('editor').querySelector('input').select();
             }
@@ -200,25 +203,28 @@
             function renderTabs() {
                 ref('tabs').replaceChildren(
                     ...config.Channels.map((channel, index) => {
-                        const tab = button(channel.Number + ' · ' + channel.Name + (channel.Enabled ? '' : ' (inactivo)'), () => { current = index; general = false; render(); },
-                            (!general && index === current ? 'ntv-current' : '') + (channel.Enabled ? '' : ' ntv-off'));
-                        tab.setAttribute('aria-pressed', String(!general && index === current));
+                        const tab = button(channel.Number + ' · ' + channel.Name + (channel.Enabled ? '' : ' (inactivo)'), () => { current = index; general = importing = false; render(); },
+                            (!general && !importing && index === current ? 'ntv-current' : '') + (channel.Enabled ? '' : ' ntv-off'));
+                        tab.setAttribute('aria-pressed', String(!general && !importing && index === current));
                         return tab;
                     }),
                     button('Nuevo canal', addChannel, 'button-submit'),
-                    button('Importar', () => ref('file').click()),
-                    button('Ajustes generales', () => { general = true; render(); }, 'ntv-general' + (general ? ' ntv-current' : '')));
+                    button('Importar canales', () => { importing = true; general = false; render(); }, importing ? 'ntv-current' : ''),
+                    button('Ajustes generales', () => { general = true; importing = false; render(); }, 'ntv-general' + (general ? ' ntv-current' : '')));
             }
 
             function render() {
                 renderTabs();
                 ref('general').hidden = !general;
-                ref('editor').hidden = general;
-                if (general) return;
+                ref('importer').hidden = !importing;
+                ref('editor').hidden = general || importing;
+                if (importing) renderImporter();
+                if (general || importing) return;
                 const channel = config.Channels[current];
                 if (!channel) {
                     ref('editor').replaceChildren(el('h2', {}, 'Crea tu primer canal'),
-                        el('p', {}, 'Ponle nombre y número, agrega series de tu biblioteca y guarda: el canal aparece en TV en vivo con su programación. Si ya tienes un archivo de canales, impórtalo.'));
+                        el('p', {}, 'Ponle nombre y número, agrega series de tu biblioteca y guarda: el canal aparece en TV en vivo con su programación. También puedes importar uno ya configurado.'),
+                        button('Importar canales', () => { importing = true; render(); }));
                     return;
                 }
 
@@ -446,18 +452,22 @@
                 }
             }
 
-            async function importChannels(file) {
+            /** Adds the channels of each package. Reads them all first, so that a bad one leaves nothing half done. */
+            async function importChannels(readers) {
                 let channels;
+                Dashboard.showLoadingMsg();
                 try {
-                    channels = await post('Import', JSON.parse(await file.text()));
+                    channels = (await Promise.all(readers.map(async read => post('Import', await read())))).flat();
                 } catch (error) {
-                    const reason = error instanceof Response ? await error.text().catch(() => '') : '';
-                    Dashboard.alert('No se pudo importar el archivo. ' + (reason.startsWith('{') ? '' : reason.replace(/^"|"$/g, '')));
+                    const reason = error instanceof Response ? await error.text().catch(() => '') : error.reason || '';
+                    Dashboard.alert('No se pudo importar. ' + (!reason || reason.startsWith('{') ? 'No es un archivo de canales de NostalgiaTV.' : reason.replace(/^"|"$/g, '')));
                     return;
+                } finally {
+                    Dashboard.hideLoadingMsg();
                 }
                 if (!channels.length) return;
                 current = config.Channels.length;
-                general = false;
+                general = importing = false;
                 channels.forEach(channel => {
                     const used = new Set(config.Channels.map(other => other.Number));
                     while (used.has(channel.Number)) channel.Number++;
@@ -468,10 +478,68 @@
                 Dashboard.alert('Canales importados: ' + channels.length + '. Revísalos y pulsa Guardar.');
             }
 
-            ref('file').addEventListener('change', async event => {
-                const file = event.target.files[0];
+            /** The browser downloads it, not the server: nothing about the library is sent. */
+            async function download(url) {
+                const failure = reason => Object.assign(new Error(reason), { reason });
+                const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+                    .catch(() => { throw failure('No hay conexión con GitHub.'); });
+                if (!response.ok) throw failure(response.status === 404 ? 'GitHub no encuentra ese archivo. Revisa el enlace y que el repositorio sea público.' : 'GitHub respondió con el error ' + response.status + '.');
+                return response.json().catch(() => { throw failure('El enlace no lleva a un archivo de canales.'); });
+            }
+
+            /** The address of the file itself, from the link of its page on GitHub. Null if it is something else. */
+            function rawAddress(link) {
+                let url;
+                try { url = new URL(link); } catch { return null; }
+                if (url.protocol !== 'https:') return null;
+                if (['raw.githubusercontent.com', 'gist.githubusercontent.com'].includes(url.hostname)) return url.href;
+                const file = url.hostname === 'github.com' && url.pathname.match(/^\/([^/]+\/[^/]+)\/(?:blob|raw)\/(.+)$/);
+                return file ? 'https://raw.githubusercontent.com/' + file[1] + '/' + file[2] : null;
+            }
+
+            function renderImporter() {
+                const list = el('div', {}, hint('Cargando…'));
+                const isAdded = example => config.Channels.some(channel => channel.Name === example.Name);
+                const take = chosen => importChannels(chosen.map(example => () => download(examples + encodeURIComponent(example.File))));
+                download(examples + 'index.json').then(found => {
+                    const left = found.filter(example => !isAdded(example));
+                    const count = (number, one, many) => number + ' ' + (number === 1 ? one : many);
+                    list.replaceChildren(
+                        ...found.map(example => {
+                            const add = button(isAdded(example) ? 'Ya está' : 'Importar', () => take([example]));
+                            add.disabled = isAdded(example);
+                            add.setAttribute('aria-label', add.textContent + ': ' + example.Name);
+                            return el('div', { class: 'ntv-source' }, el('header', {},
+                                el('div', {}, el('strong', {}, example.Name),
+                                    hint(example.Description + ' ' + count(example.Series, 'serie', 'series') + ' y ' + count(example.Movies, 'película', 'películas') + '.')), add));
+                        }),
+                        left.length > 1 ? el('div', { class: 'ntv-buttons' }, button('Importar los ' + left.length, () => take(left), 'button-submit')) : '');
+                }).catch(error => list.replaceChildren(hint('No se pudo cargar la lista. ' + (error.reason || '')), el('div', { class: 'ntv-buttons' }, button('Reintentar', renderImporter))));
+
+                const note = hint('Sirve el enlace de un archivo .nostalgiatv.json en un repositorio público.');
+                const fromLink = () => {
+                    const address = rawAddress(link.value.trim());
+                    if (address) importChannels([() => download(address)]);
+                    else Dashboard.alert('Pega el enlace de un archivo de GitHub, como https://github.com/usuario/repositorio/blob/main/canal.nostalgiatv.json');
+                };
+                const link = el('input', {
+                    class: 'emby-input', type: 'text', inputMode: 'url', autocomplete: 'off', placeholder: 'https://github.com/…/canal.nostalgiatv.json',
+                    // Enter would save the settings.
+                    onkeydown: event => { if (event.key === 'Enter') { event.preventDefault(); fromLink(); } }
+                });
+                ref('importer').replaceChildren(
+                    el('h2', {}, 'Canales listos en GitHub'),
+                    hint('Ya configurados, con su logo y su historia. No traen videos: usan los de tu biblioteca.'), list,
+                    el('h2', {}, 'Desde un enlace de GitHub'), labelled('Enlace', link, note),
+                    el('div', { class: 'ntv-buttons' }, button('Importar enlace', fromLink)),
+                    el('h2', {}, 'Desde tu equipo'),
+                    el('div', { class: 'ntv-buttons' }, button('Elegir archivos', () => ref('file').click())));
+            }
+
+            ref('file').addEventListener('change', event => {
+                const files = Array.from(event.target.files);
                 event.target.value = '';
-                if (file) await importChannels(file);
+                if (files.length) importChannels(files.map(file => async () => JSON.parse(await file.text())));
             });
             ref('exportAll').addEventListener('click', () => exportChannels(config.Channels, 'canales'));
 
@@ -534,7 +602,7 @@
             ref('form').addEventListener('invalid', event => {
                 const closed = event.target.closest('details:not([open])');
                 if (closed) closed.open = true;
-                if (!general && ref('general').contains(event.target)) { general = true; render(); }
+                if (!general && ref('general').contains(event.target)) { general = true; importing = false; render(); }
             }, true);
 
             // Leaving with changes asks first. Jellyfin discards the page without telling it, so these end on their own.
@@ -561,7 +629,7 @@
                     stored = JSON.stringify(config);
                     saved = new Set(config.Channels.map(channel => channel.Id));
                     current = 0;
-                    general = false;
+                    general = importing = false;
                     ref('height').value = String(config.VideoHeight);
                     ref('bitrate').value = config.VideoBitrateKbps;
                     ref('hardware').checked = config.UseHardwareEncoding;

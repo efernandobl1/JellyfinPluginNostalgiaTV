@@ -51,8 +51,10 @@ ficha de TV en vivo.
 
 Cómo se decide qué sigue:
 
-- Nada se repite hasta que salió todo lo demás de su tipo. Episodios, especiales y películas llevan ciclos separados.
-- Al empezar un ciclo nuevo, lo que salió hace poco espera. Se puede exigir un mínimo de horas sin repetir.
+- Primero se sortea la serie y después el episodio. Todas tienen la misma probabilidad, tengan 20 episodios o 600.
+- Ningún episodio se repite hasta que salieron todos los de su serie; ninguna película, hasta que salieron todas.
+- Al empezar un ciclo nuevo, lo que salió hace poco espera. Se puede exigir un mínimo de horas sin repetir: una serie
+  muy corta descansa mientras sus episodios lo cumplen, así que sale algo menos.
 - Se evita repetir un episodio a una hora parecida a la de los últimos 3 días, o en el mismo día de la semana y
   hora de las últimas 5 semanas.
 - Se evita emitir dos veces seguidas la misma serie.
@@ -104,23 +106,36 @@ por cada imagen.
 los próximos 7 días y las series y películas que necesita (título, año, temporadas e identificadores de TheTVDB, TMDB e
 IMDb). No incluye videos ni rutas de tu servidor. Un logo que sea una dirección web viaja como dirección.
 
-**Importar** busca cada título en tu biblioteca, por identificador y luego por título y año. Lo que falta queda
+**Importar canales** los trae de la lista de este repositorio, del enlace de un archivo en cualquier repositorio público
+de GitHub o de tu equipo. La descarga la hace tu navegador. Luego busca cada título en tu biblioteca, por identificador y luego por título y año. Lo que falta queda
 marcado en el canal, con enlaces para identificarlo, y se incorpora solo cuando lo agregas a Jellyfin.
 
 La programación importada se emite una vez, en el mismo día de la semana y hora local del original, aunque el archivo sea
 viejo. Los episodios que faltan se rellenan con otros y recuperan su lugar si los agregas durante esa semana. Después, el
 canal sigue con su propia mezcla. "Volver a barajar" descarta la programación importada.
 
-### Cartoon Network City (Latinoamérica)
+### Canales listos para importar
 
-`canales/cartoon-network-city-latinoamerica.nostalgiatv.json` trae 36 series de la etapa City de la señal latinoamericana.
+En **Importar canales** aparecen los de la carpeta [`examples/`](examples): cuatro canales con lo que se veía en Guatemala: señales de cable para México, Centroamérica o
+toda Latinoamérica. Cada uno incluye logo, historia, fechas, series, temporadas y películas.
 
-- Base: la [programación de agosto de 2005](https://www.anmtvla.com/2025/01/nostalgia-programacion-cartoon-network.html)
-  publicada por ANMTV, que corresponde al horario de la zona sur, no al de México.
-- Agregadas por ser de la misma etapa: Campamento Lazlo, Juniper Lee, Loonatics, Ben 10, Johnny Test, Robotboy y Samurai Jack.
-- Fuera: bloques preescolares, anime nocturno de Toonami y cortos clásicos (Tom y Jerry, Looney Tunes).
-- Samurai Jack, Winx, Johnny Test y Pokémon están limitadas a sus primeras temporadas; el corte es aproximado.
-- Identificadores tomados de Wikidata.
+| N.º | Canal | Etapa | Series | Películas |
+| --- | --- | --- | --- | --- |
+| 1 | Cartoon Network City (Latinoamérica) | enero de 2005 a agosto de 2010 | 67 | 7 |
+| 2 | Nickelodeon (México y Centroamérica) | febrero de 2000 a diciembre de 2004 | 40 | 7 |
+| 3 | Simpson Clásicos (Latinoamérica) | temporadas 1 a 13 | 1 | 1 |
+| 4 | Jetix (Centroamérica) | agosto de 2004 a julio de 2009 | 63 | 37 |
+
+- Fuentes: los estrenos de [Nickelodeon](https://www.anmtvla.com/2024/12/nickelodeon-latinoamerica-cumple-28-anos.html)
+  y [Jetix](https://www.anmtvla.com/2023/05/todas-las-series-estrenadas-en-jetix.html) en Latinoamérica, la
+  [programación de Cartoon Network de agosto de 2005](https://www.anmtvla.com/2025/01/nostalgia-programacion-cartoon-network.html)
+  y su [lista de series](https://cartoonnetwork.fandom.com/es/wiki/Programas_emitidos_en_Cartoon_Network_Latinoamérica), y
+  las [películas de Jetix](https://en.wikipedia.org/wiki/List_of_programs_broadcast_by_Jetix).
+- La lista sale de `examples/index.json`; un canal nuevo necesita su archivo y su entrada ahí.
+- Las fuentes suelen dar el horario de la zona sur; de Guatemala no se encontró ninguna parrilla.
+- Las temporadas se cortan donde terminaba la etapa, y el corte es aproximado en algunas series.
+- Fuera: bloques preescolares y parte del anime nocturno, como Naruto.
+- Identificadores de Wikidata, comprobados en TheTVDB. Logos de Wikimedia Commons; las marcas son de sus dueños.
 
 ## Emisión
 

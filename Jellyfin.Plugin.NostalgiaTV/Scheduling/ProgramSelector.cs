@@ -20,8 +20,9 @@ public sealed record Quota(int PerDay, int PerWeek = 0, int PerSeriesPerDay = in
 public sealed record SelectorRules(Quota Specials, Quota Movies, int NoRepeatHours = 0, bool Seasonal = false);
 
 /// <summary>
-/// Picks what airs next. Each kind has its own shuffle cycle: nothing repeats until everything of its
-/// kind has aired. Across cycles a program rests, and avoids the hours at which it aired recently.
+/// Picks what airs next. Every series has the same chance, whatever its number of episodes, and its own shuffle
+/// cycle: nothing repeats until the whole series has aired. Movies share a single cycle. Across cycles a program
+/// rests, and avoids the hours at which it aired recently.
 /// </summary>
 public sealed class ProgramSelector
 {
@@ -34,7 +35,8 @@ public sealed class ProgramSelector
     private const double HolidayEpisodes = 0.1;
 
     private readonly Dictionary<ProgramKind, List<CatalogItem>> _catalog;
-    private readonly Dictionary<ProgramKind, Cycle> _cycles = [];
+    private readonly Dictionary<(ProgramKind Kind, Guid SeriesId), Cycle> _cycles = [];
+    private readonly Dictionary<(ProgramKind Kind, Guid SeriesId), DateTime> _lastOfGroup = [];
     private readonly Dictionary<Guid, List<DateTime>> _airings = [];
     private readonly Dictionary<(ProgramKind Kind, DateTime Day), int> _airedPerDay = [];
     private readonly Dictionary<(ProgramKind Kind, Guid SeriesId, DateTime Day), int> _airedPerSeries = [];
@@ -66,6 +68,10 @@ public sealed class ProgramSelector
         }
     }
 
+    /// <summary>What shares a shuffle cycle: the episodes, or the specials, of a series; or all the movies.</summary>
+    public static (ProgramKind Kind, Guid SeriesId) GroupOf(ProgramKind kind, Guid seriesId) =>
+        (kind, kind == ProgramKind.Movie ? Guid.Empty : seriesId);
+
     public TimeSpan ShortestDuration => _catalog.Values.SelectMany(items => items).Min(item => item.Duration);
 
     /// <param name="reserved">Items with a planned airing soon: chosen only if there is nothing else.</param>
@@ -81,12 +87,7 @@ public sealed class ProgramSelector
     public ScheduledProgram Air(CatalogItem item, DateTime startUtc, DateTime? cutUtc = null)
     {
         var kind = item.Kind;
-        if (!_cycles.ContainsKey(kind))
-        {
-            _cycles[kind] = new Cycle(1);
-        }
-
-        var program = new ScheduledProgram(item.Id, item.SeriesId, kind, startUtc, cutUtc is { } cut && cut < startUtc + item.Duration ? cut : startUtc + item.Duration, _cycles[kind].Number);
+        var program = new ScheduledProgram(item.Id, item.SeriesId, kind, startUtc, cutUtc is { } cut && cut < startUtc + item.Duration ? cut : startUtc + item.Duration, _cycles.GetValueOrDefault(GroupOf(item))?.Number ?? 1);
         Remember(program);
         return program;
     }
@@ -134,30 +135,23 @@ public sealed class ProgramSelector
         var limited = kind != ProgramKind.Episode && _catalog.ContainsKey(ProgramKind.Episode);
         var allowed = limited ? RestedExtras(kind, startUtc).ToList() : all;
 
-        if (!_cycles.TryGetValue(kind, out var cycle))
-        {
-            _cycles[kind] = cycle = new Cycle(1);
-        }
-
-        var pool = allowed.Where(item => !cycle.Played.Contains(item.Id)).ToList();
-        if (pool.Count == 0)
-        {
-            _cycles[kind] = new Cycle(cycle.Number + 1);
-            pool = [.. allowed];
-        }
-
-        // Right after a reshuffle, what closed the previous cycle must not open the next one.
+        // A series too short to wait this long sits out until its episodes have rested.
         var rotation = TimeSpan.FromTicks(all.Sum(item => item.Duration.Ticks));
         var noRepeat = TimeSpan.FromHours(_rules.NoRepeatHours);
-        var rest = noRepeat > rotation / 2 && noRepeat < rotation * 0.8 ? noRepeat : rotation / 2;
-        var rested = pool.Where(item => LastAiring(item) is not { } last || startUtc - last >= rest).ToList();
-        pool = rested.Count > 0 ? rested : [.. pool.OrderBy(LastAiring).Take(Math.Max(1, pool.Count / 4))];
+        var rest = noRepeat < rotation * 0.8 ? noRepeat : rotation / 2;
+        var rested = allowed.Where(item => LastAiring(item) is not { } last || startUtc - last >= rest).ToList();
+        if (rested.Count == 0)
+        {
+            rested = [.. allowed.OrderBy(LastAiring).Take(Math.Max(1, allowed.Count / 4))];
+        }
 
+        // What each series has not aired in its cycle, or all of it when the cycle is over.
+        var pool = rested.GroupBy(GroupOf).SelectMany(group => Prefer([.. group], item => !HasPlayed(item))).ToList();
         pool = Prefer(pool, item => item.Duration <= room);
         pool = Prefer(pool, item => reserved?.Contains(item.Id) != true);
         pool = Prefer(pool, item => item.Id != _lastItemId);
         var holiday = _rules.Seasonal ? Holidays.At(ToLocal(startUtc)) : Holiday.None;
-        if (holiday != Holiday.None && (kind != ProgramKind.Episode || _random.NextDouble() < HolidayEpisodes))
+        if (holiday != Holiday.None && kind != ProgramKind.Episode)
         {
             pool = Prefer(pool, item => item.Holiday == holiday);
         }
@@ -165,9 +159,41 @@ public sealed class ProgramSelector
         pool = Prefer(pool, item => item.SeriesId != _lastSeriesId);
 
         var penalties = pool.ToLookup(item => SameSlotCount(item, startUtc));
-        var best = penalties[penalties.Min(group => group.Key)].ToList();
-        return best[_random.Next(best.Count)];
+        pool = ChooseGroup([.. penalties[penalties.Min(group => group.Key)]]);
+        if (holiday != Holiday.None && kind == ProgramKind.Episode && _random.NextDouble() < HolidayEpisodes)
+        {
+            pool = Prefer(pool, item => item.Holiday == holiday);
+        }
+
+        var chosen = pool[_random.Next(pool.Count)];
+        if (HasPlayed(chosen))
+        {
+            var key = GroupOf(chosen);
+            _cycles[key] = new Cycle(_cycles[key].Number + 1);
+        }
+
+        return chosen;
     }
+
+    /// <summary>
+    /// Picks a series first, so that one with 600 episodes airs as often as one with 20: at random among the half
+    /// that has waited the longest. Then leaves out the half of its episodes that aired last.
+    /// </summary>
+    private List<CatalogItem> ChooseGroup(List<CatalogItem> pool)
+    {
+        var groups = pool.GroupBy(GroupOf).ToArray();
+        _random.Shuffle(groups);
+        var waiting = groups.OrderBy(group => _lastOfGroup.GetValueOrDefault(group.Key)).Take((groups.Length + 1) / 2).ToList();
+        var chosen = waiting[_random.Next(waiting.Count)];
+
+        var whole = _catalog[chosen.Key.Kind].Where(item => GroupOf(item) == chosen.Key).ToList();
+        var recent = whole.Where(item => LastAiring(item) is not null).OrderByDescending(LastAiring).Take(whole.Count / 2).Select(item => item.Id).ToHashSet();
+        return Prefer([.. chosen], item => !recent.Contains(item.Id));
+    }
+
+    private bool HasPlayed(CatalogItem item) => _cycles.TryGetValue(GroupOf(item), out var cycle) && cycle.Played.Contains(item.Id);
+
+    private static (ProgramKind Kind, Guid SeriesId) GroupOf(CatalogItem item) => GroupOf(item.Kind, item.SeriesId);
 
     /// <summary>Airings around this hour during the last 3 days, or on this weekday during the whole history.</summary>
     private int SameSlotCount(CatalogItem item, DateTime startUtc)
@@ -207,9 +233,10 @@ public sealed class ProgramSelector
 
     private void Remember(ScheduledProgram program)
     {
-        if (!_cycles.TryGetValue(program.Kind, out var cycle) || cycle.Number < program.Cycle)
+        var group = GroupOf(program.Kind, program.SeriesId);
+        if (!_cycles.TryGetValue(group, out var cycle) || cycle.Number < program.Cycle)
         {
-            _cycles[program.Kind] = cycle = new Cycle(program.Cycle);
+            _cycles[group] = cycle = new Cycle(program.Cycle);
         }
 
         if (cycle.Number == program.Cycle)
@@ -223,6 +250,7 @@ public sealed class ProgramSelector
         }
 
         airings.Add(program.StartUtc);
+        _lastOfGroup[group] = program.StartUtc;
         var day = (program.Kind, ToLocal(program.StartUtc).Date);
         _airedPerDay[day] = _airedPerDay.GetValueOrDefault(day) + 1;
         var series = (program.Kind, program.SeriesId, day.Date);
