@@ -1,0 +1,30 @@
+[
+  {
+    "File": "cartoon-network-city-latinoamerica.nostalgiatv.json",
+    "Name": "Cartoon Network City (Latinoamérica)",
+    "Description": "Señal latinoamericana, 2005 a 2010.",
+    "Series": 67,
+    "Movies": 7
+  },
+  {
+    "File": "nickelodeon-mexico-centroamerica.nostalgiatv.json",
+    "Name": "Nickelodeon (México y Centroamérica)",
+    "Description": "Señal Norte, con base en México, 2000 a 2004.",
+    "Series": 40,
+    "Movies": 7
+  },
+  {
+    "File": "simpson-clasicos-latinoamerica.nostalgiatv.json",
+    "Name": "Simpson Clásicos (Latinoamérica)",
+    "Description": "Temporadas 1 a 13, con el doblaje mexicano que se emitió en la región.",
+    "Series": 1,
+    "Movies": 1
+  },
+  {
+    "File": "jetix-centroamerica.nostalgiatv.json",
+    "Name": "Jetix (Centroamérica)",
+    "Description": "Señal Centro-Panregional: Centroamérica, Colombia, Venezuela y República Dominicana, 2004 a 2009.",
+    "Series": 63,
+    "Movies": 37
+  }
+]
