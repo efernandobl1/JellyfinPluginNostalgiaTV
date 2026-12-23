@@ -73,9 +73,10 @@ public sealed class GuideRefresher(ITaskManager taskManager, ScheduleService sch
 
         try
         {
+            var items = NostalgiaLiveTvService.FindItems(libraryManager);
             foreach (var channel in Plugin.Instance.Configuration.Channels)
             {
-                if (NostalgiaLiveTvService.FindItem(libraryManager, channel.Id) is { } item && (item.Overview ?? string.Empty) != channel.History)
+                if (items[NostalgiaLiveTvService.ChannelKey(channel.Id)].FirstOrDefault() is { } item && (item.Overview ?? string.Empty) != channel.History)
                 {
                     item.Overview = channel.History;
                     await item.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, CancellationToken.None).ConfigureAwait(false);

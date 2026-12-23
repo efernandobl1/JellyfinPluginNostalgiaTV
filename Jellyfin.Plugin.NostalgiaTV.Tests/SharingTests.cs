@@ -115,6 +115,14 @@ public class SharingTests
         }
     }
 
+    [Fact]
+    public void The_settings_page_has_nothing_that_Jellyfin_would_replace()
+    {
+        using var page = new StreamReader(typeof(Plugin).Assembly.GetManifestResourceStream("Jellyfin.Plugin.NostalgiaTV.Configuration.configPage.html")!);
+
+        Assert.DoesNotContain("${", page.ReadToEnd(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("/web/", true)]
     [InlineData("/jellyfin/web/index.html", true)]

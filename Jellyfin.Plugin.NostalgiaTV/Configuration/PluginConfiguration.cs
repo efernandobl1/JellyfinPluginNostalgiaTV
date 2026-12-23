@@ -27,7 +27,7 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     public int CrtIntensity { get; set; } = 20;
 
     /// <summary>Separation of the lines, 1 to 10.</summary>
-    public int CrtDensity { get; set; } = 2;
+    public int CrtDensity { get; set; } = 1;
 
     /// <summary>Show what is on and what comes next when a program starts, also only in those apps.</summary>
     public bool BannerInApps { get; set; } = true;
@@ -46,6 +46,10 @@ public class ChannelConfiguration
 
     /// <summary>URL, path on the server or image embedded as a data URI.</summary>
     public string Logo { get; set; } = string.Empty;
+
+    /// <summary>The file on GitHub it was imported from, to update it from there. Written by the settings page only.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Origin { get; set; }
 
     /// <summary>What the channel was, told to the viewer.</summary>
     public string History { get; set; } = string.Empty;

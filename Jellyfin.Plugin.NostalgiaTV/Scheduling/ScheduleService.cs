@@ -58,6 +58,53 @@ public sealed class ScheduleService(ChannelCatalog library, IApplicationPaths pa
         }
     }
 
+    /// <summary>
+    /// Airs something else in what remains of a program that cannot be played. The rest of the schedule does not move.
+    /// </summary>
+    /// <returns>False if there is nothing else to air.</returns>
+    public bool Replace(ChannelConfiguration channel, ScheduledProgram program, DateTime utc, Func<Guid, bool> canPlay)
+    {
+        List<CatalogItem> catalog;
+        HashSet<Guid> nearby;
+        lock (_lock)
+        {
+            catalog = [.. library.Load(channel).Where(item => item.Id != program.ItemId)];
+            nearby = [.. Load(channel.Id).Programs
+                .Where(other => other.EndUtc > utc.AddDays(-1) && other.StartUtc < utc.AddDays(1)).Select(other => other.ItemId)];
+        }
+
+        // Outside the lock: a disk that does not answer must not stop the other channels.
+        var substitutes = SlotFiller.Fill(catalog, nearby, utc, program.EndUtc, canPlay, Random.Shared);
+        if (substitutes.Count == 0)
+        {
+            return false;
+        }
+
+        lock (_lock)
+        {
+            var schedule = Load(channel.Id);
+            var index = schedule.Programs.IndexOf(program);
+            if (index < 0)
+            {
+                return true; // The schedule changed in the meantime, so there is something else already.
+            }
+
+            var cycles = schedule.Programs.GroupBy(other => ProgramSelector.GroupOf(other.Kind, other.SeriesId))
+                .ToDictionary(group => group.Key, group => group.Where(other => other.StartUtc <= utc).Select(other => other.Cycle).DefaultIfEmpty(1).Max());
+            schedule.Programs.RemoveAt(index);
+            schedule.Programs.InsertRange(index, substitutes.Select(entry => new ScheduledProgram(
+                entry.Item.Id, entry.Item.SeriesId, entry.Item.Kind, entry.StartUtc, entry.EndUtc,
+                cycles.GetValueOrDefault(ProgramSelector.GroupOf(entry.Item.Kind, entry.Item.SeriesId), 1))));
+            if (utc > program.StartUtc)
+            {
+                schedule.Programs.Insert(index, program with { EndUtc = utc });
+            }
+
+            Save(channel.Id, schedule);
+            return true;
+        }
+    }
+
     public void RemoveExcept(IEnumerable<Guid> channelIds)
     {
         var keep = channelIds.ToHashSet();

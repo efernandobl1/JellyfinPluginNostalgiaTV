@@ -1,0 +1,24 @@
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - run: dotnet test NostalgiaTV.slnx -c Release
+      - name: Sintaxis de los scripts
+        run: |
+          node --check Jellyfin.Plugin.NostalgiaTV/Web/guide.js
+          sed -n '/<script type="text\/javascript">/,/<\/script>/p' Jellyfin.Plugin.NostalgiaTV/Configuration/configPage.html | sed '1d;$d' > "$RUNNER_TEMP/configPage.js"
+          node --check "$RUNNER_TEMP/configPage.js"

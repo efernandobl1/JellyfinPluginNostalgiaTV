@@ -115,8 +115,12 @@ public sealed class NostalgiaLiveTvService(ScheduleService schedules, ChannelStr
 
     /// <summary>The channel as Jellyfin lists it; null until the guide has been refreshed.</summary>
     internal static LiveTvChannel? FindItem(ILibraryManager libraryManager, Guid channelId) =>
+        FindItems(libraryManager)[ChannelKey(channelId)].FirstOrDefault();
+
+    /// <summary>All of them in a single query, by <see cref="ChannelKey"/>.</summary>
+    internal static ILookup<string, LiveTvChannel> FindItems(ILibraryManager libraryManager) =>
         libraryManager.GetItemList(new InternalItemsQuery { IncludeItemTypes = [BaseItemKind.LiveTvChannel] })
-            .OfType<LiveTvChannel>().FirstOrDefault(item => item.ExternalId == ChannelKey(channelId));
+            .OfType<LiveTvChannel>().ToLookup(item => item.ExternalId ?? string.Empty);
 
     private static NotSupportedException RecordingNotSupported() => new("NostalgiaTV channels cannot be recorded.");
 

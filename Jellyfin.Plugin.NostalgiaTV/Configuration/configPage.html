@@ -36,12 +36,19 @@
         #NostalgiaTVPage .inputContainer > label > input { display: block; width: 100%; box-sizing: border-box; }
         #NostalgiaTVPage textarea { display: block; width: 100%; box-sizing: border-box; resize: vertical; font-family: inherit; }
         #NostalgiaTVPage .ntv-logo { display: block; max-width: 12em; max-height: 7em; object-fit: contain; }
-        #NostalgiaTVPage .ntv-missing { background: rgba(229, 160, 13, .16); }
+        #NostalgiaTVPage .ntv-source.ntv-missing { background: rgba(229, 160, 13, .16); }
         #NostalgiaTVPage .ntv-missing a { margin-right: 1em; }
         #NostalgiaTVPage .ntv-source { padding: .8em 1em; margin: .5em 0; background: rgba(127, 127, 127, .12); border-radius: .3em; }
+        #NostalgiaTVPage details.ntv-source { border-top: 0; padding: 0 1em; }
+        #NostalgiaTVPage .ntv-source > summary { padding: .7em 0; }
+        #NostalgiaTVPage .ntv-source > summary strong { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #NostalgiaTVPage .ntv-source > summary ~ * { margin-left: 1.4em; }
+        #NostalgiaTVPage .ntv-source > :last-child { margin-bottom: .8em; }
+        #NostalgiaTVPage .ntv-find { display: flex; flex-wrap: wrap; align-items: center; gap: .5em 1.2em; margin: .5em 0 1em; }
+        #NostalgiaTVPage .ntv-find input[type=search] { flex: 0 1 20em; min-width: 10em; }
         #NostalgiaTVPage .ntv-source header { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
         #NostalgiaTVPage .ntv-checks { display: flex; flex-wrap: wrap; gap: .4em 1.2em; margin-top: .5em; }
-        #NostalgiaTVPage .ntv-checks label { display: inline-flex; align-items: center; gap: .4em; cursor: pointer; }
+        #NostalgiaTVPage .ntv-checks label, #NostalgiaTVPage .ntv-find label { display: inline-flex; align-items: center; gap: .4em; cursor: pointer; }
         #NostalgiaTVPage .ntv-results { max-height: 18em; overflow-y: auto; }
         #NostalgiaTVPage .ntv-results button { display: block; width: 100%; text-align: left; margin: .2em 0; }
         #NostalgiaTVPage .ntv-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(13em, 1fr)); gap: 0 1.5em; }
@@ -124,7 +131,7 @@
             const ref = name => page.querySelector('[data-ref="' + name + '"]');
             const switches = { banner: 'BannerInApps', crt: 'CrtInApps', curvature: 'CrtCurvature', vignette: 'CrtVignette' };
             let config;
-            let current = 0;
+            let current = null;
             let saved = new Set();
             let general = false;
             let importing = false;
@@ -145,6 +152,7 @@
                 return node;
             }
 
+            const count = (number, one, many) => number + ' ' + (number === 1 ? one : many);
             const button = (text, onclick, extra) => el('button', { type: 'button', class: 'raised emby-button ' + (extra || ''), onclick }, el('span', {}, text));
             const changed = () => Boolean(config) && JSON.stringify(config) !== stored;
 
@@ -168,13 +176,14 @@
                     onchange: event => {
                         object[key] = isNumber ? event.target.valueAsNumber || 0 : event.target.value.trim();
                         if (key === 'Name' || key === 'Number') renderTabs();
+                        if (key === 'Number') checkNumber();
                     }
                 });
                 node.value = object[key];
                 return labelled(label, node, description ? hint(description) : null);
             }
 
-            function check(text, checked, onToggle) {
+            function checkbox(text, checked, onToggle) {
                 return el('label', {}, el('input', { type: 'checkbox', checked, onchange: event => onToggle(event.target.checked) }), el('span', {}, text));
             }
 
@@ -185,27 +194,57 @@
                 return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
             }
 
+            const inOrder = () => [...config.Channels].sort((a, b) => a.Number - b.Number);
+
+            function freeNumber(from) {
+                const used = new Set(config.Channels.map(channel => channel.Number));
+                while (used.has(from)) from++;
+                return from;
+            }
+
+            function show(channel) {
+                current = channel;
+                general = importing = false;
+                render();
+            }
+
             function addChannel() {
                 const number = Math.max(0, ...config.Channels.map(channel => channel.Number)) + 1;
-                config.Channels.push({
+                const channel = {
                     Id: newId(), Name: 'Canal ' + number, Number: number, Enabled: true, Logo: '', AudioPreference: '',
                     History: '', StartDate: '', EndDate: '', Series: [], Movies: [],
                     SpecialsPerDay: 2, SpecialsPerWeek: 0, SpecialsPerSeriesPerDay: 2, SpecialsRestDays: 14,
                     MoviesPerDay: 1, MoviesPerWeek: 0, MoviesPerSeriesPerDay: 1, MoviesRestDays: 14,
                     NoRepeatHours: 24, SeasonalPrograms: true
-                });
-                current = config.Channels.length - 1;
-                general = importing = false;
-                render();
+                };
+                config.Channels.push(channel);
+                show(channel);
                 ref('editor').querySelector('input').select();
+            }
+
+            function duplicate(channel) {
+                const copy = { ...JSON.parse(JSON.stringify(channel)), Id: newId(), Name: channel.Name + ' (copia)', Number: freeNumber(channel.Number) };
+                config.Channels.push(copy);
+                show(copy);
+                ref('editor').querySelector('input').select();
+            }
+
+            const sameNumber = channel => config.Channels.find(other => other !== channel && other.Number === channel.Number);
+
+            /** Televisions tell channels apart by their number. */
+            function checkNumber() {
+                const node = ref('editor').querySelector('[name="number"]');
+                const other = node && sameNumber(current);
+                node?.setCustomValidity(other ? 'El número ' + current.Number + ' ya es de "' + other.Name + '".' : '');
             }
 
             function renderTabs() {
                 ref('tabs').replaceChildren(
-                    ...config.Channels.map((channel, index) => {
-                        const tab = button(channel.Number + ' · ' + channel.Name + (channel.Enabled ? '' : ' (inactivo)'), () => { current = index; general = importing = false; render(); },
-                            (!general && !importing && index === current ? 'ntv-current' : '') + (channel.Enabled ? '' : ' ntv-off'));
-                        tab.setAttribute('aria-pressed', String(!general && !importing && index === current));
+                    ...inOrder().map(channel => {
+                        const selected = !general && !importing && channel === current;
+                        const tab = button(channel.Number + ' · ' + channel.Name + (channel.Enabled ? '' : ' (inactivo)'), () => show(channel),
+                            (selected ? 'ntv-current' : '') + (channel.Enabled ? '' : ' ntv-off'));
+                        tab.setAttribute('aria-pressed', String(selected));
                         return tab;
                     }),
                     button('Nuevo canal', addChannel, 'button-submit'),
@@ -220,7 +259,7 @@
                 ref('editor').hidden = general || importing;
                 if (importing) renderImporter();
                 if (general || importing) return;
-                const channel = config.Channels[current];
+                const channel = current;
                 if (!channel) {
                     ref('editor').replaceChildren(el('h2', {}, 'Crea tu primer canal'),
                         el('p', {}, 'Ponle nombre y número, agrega series de tu biblioteca y guarda: el canal aparece en TV en vivo con su programación. También puedes importar uno ya configurado.'),
@@ -228,38 +267,36 @@
                     return;
                 }
 
-                const status = post('Check', channel);
+                check(channel);
                 const missing = el('p', {});
-                status.then(result => {
-                    const count = [...result.Series, ...result.Movies].filter(source => !source.Found).length;
-                    if (count) missing.textContent = 'A este canal le faltan ' + count + ' de ' + (result.Series.length + result.Movies.length)
-                        + ' títulos en tu biblioteca. Cuando los agregues a Jellyfin, se incorporan solos al actualizarse la guía.';
-                }, () => { missing.textContent = 'No se pudo comprobar la biblioteca.'; });
                 const date = { pattern: '[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?', title: 'Año, año-mes o año-mes-día', placeholder: '2005-01', description: 'Año, año-mes o año-mes-día.' };
                 const number = (label, key, min, max, description) => input(label, channel, key, { type: 'number', min, max, required: true, description });
                 const moviesNote = el('div', { class: 'fieldDescription' });
-                const explainMovies = () => status.then(result => {
+                /** What depends on every title of the channel, once the library has answered about them. */
+                const explain = () => Promise.all([...channel.Series, ...channel.Movies].map(source => known.get(source))).then(() => {
+                    const lost = [...channel.Series, ...channel.Movies].filter(source => !found.get(source).Found).length;
+                    missing.textContent = lost ? 'A este canal le faltan ' + lost + ' de ' + (channel.Series.length + channel.Movies.length)
+                        + ' títulos en tu biblioteca. Cuando los agregues a Jellyfin, se incorporan solos al actualizarse la guía.' : '';
                     // The same movie may belong to a series and also be listed.
-                    const ids = new Set(channel.Movies.filter((source, index) => result.Movies[index].Found).map(source => source.ItemId.replace(/-/g, '')));
-                    result.Series.forEach((found, index) => {
-                        if (channel.Series[index].IncludeMovies) found.Movies.filter(movie => !movie.Excluded).forEach(movie => ids.add(movie.Source.ItemId.replace(/-/g, '')));
-                    });
+                    const ids = new Set(channel.Movies.filter(source => found.get(source).Found).map(source => plainId(idOf(source))));
+                    channel.Series.filter(source => source.IncludeMovies).forEach(source =>
+                        found.get(source).Movies.filter(movie => !movie.Excluded).forEach(movie => ids.add(plainId(movie.Source.ItemId))));
                     const most = Math.min(channel.MoviesPerDay * 7, channel.MoviesPerWeek || Infinity);
                     const possible = channel.MoviesRestDays ? ids.size * 7 / channel.MoviesRestDays : Infinity;
                     moviesNote.textContent = !ids.size ? 'El canal no tiene películas en tu biblioteca.'
                         : 'Películas disponibles: ' + ids.size + '.' + (possible < most
                             ? ' Con ' + channel.MoviesRestDays + ' días de descanso no alcanzan para ' + most + ' por semana; reduce el descanso si quieres que se repitan más.' : '');
-                }, () => {});
-                explainMovies();
+                }, () => { missing.textContent = 'No se pudo comprobar la biblioteca.'; });
+                explain();
                 ref('editor').replaceChildren(
                     missing,
                     section('Canal', () => '',
                         el('div', { class: 'ntv-row' },
                             input('Nombre', channel, 'Name', { required: true }),
-                            input('Número', channel, 'Number', { type: 'number', min: 1, required: true })),
+                            input('Número', channel, 'Number', { type: 'number', min: 1, required: true, name: 'number' })),
                         logo(channel),
                         input('Audio preferido', channel, 'AudioPreference', { description: 'Por orden, separado por comas. Busca en el idioma y en el título de la pista. Ejemplo: latino, spa' }),
-                        el('div', { class: 'ntv-checks' }, check('Canal activo', channel.Enabled, value => { channel.Enabled = value; renderTabs(); }))),
+                        el('div', { class: 'ntv-checks' }, checkbox('Canal activo', channel.Enabled, value => { channel.Enabled = value; renderTabs(); }))),
                     section('Historia y etapa', () => [[channel.StartDate, channel.EndDate].filter(Boolean).join(' a '), channel.History].filter(Boolean).join(' · ') || 'Opcional',
                     labelled('Historia del canal', el('textarea', {
                         class: 'emby-textarea', rows: 4, maxLength: 4000, value: channel.History, onchange: event => { channel.History = event.target.value.trim(); }
@@ -267,19 +304,17 @@
                     el('div', { class: 'ntv-row' },
                         input('Inicio de la etapa', channel, 'StartDate', date),
                         input('Fin de la etapa', channel, 'EndDate', date))),
-                    section('Series', () => channel.Series.map(source => source.Name).join(', ') || 'Ninguna',
-                    ...channel.Series.map((source, index) => seriesCard(channel, source, status.then(result => result.Series[index]))),
-                    search('Agregar serie', 'Series', item => channel.Series.some(source => sameId(source.ItemId, item.Id)),
-                        item => channel.Series.push({ ...identity(item), IncludeEpisodes: true, Seasons: [], IncludeSpecials: false, IncludeMovies: true, ExcludedMovies: [] }))),
-                    section('Otras películas', () => channel.Movies.map(source => source.Name).join(', ') || 'Ninguna',
-                    hint('Las de tus series se toman solas de la biblioteca: aparecen en cada serie. Agrega aquí las demás.'),
-                    ...channel.Movies.map((source, index) => movieCard(channel, source, status.then(result => result.Movies[index]))),
-                    search('Agregar película', 'Movie', item => channel.Movies.some(source => sameId(source.ItemId, item.Id)),
-                        item => channel.Movies.push(identity(item)))),
+                    section('Series', () => names(channel.Series),
+                        search('Agregar serie', 'Series', channel.Series, item => ({ ...identity(item), IncludeEpisodes: true, Seasons: [], IncludeSpecials: false, IncludeMovies: true, ExcludedMovies: [] })),
+                        sourceList(channel, 'Series', explain)),
+                    section('Otras películas', () => names(channel.Movies),
+                        hint('Las de tus series se toman solas de la biblioteca: aparecen en cada serie. Agrega aquí las demás.'),
+                        search('Agregar película', 'Movie', channel.Movies, identity),
+                        sourceList(channel, 'Movies', explain)),
                     section('Mezcla', () => 'Al día, hasta ' + channel.MoviesPerDay + (channel.MoviesPerDay === 1 ? ' película y ' : ' películas y ') + channel.SpecialsPerDay + (channel.SpecialsPerDay === 1 ? ' especial' : ' especiales'),
                     hint('Se aplica si el canal también tiene episodios normales. Un canal solo de especiales o películas las emite sin límite.'),
                     el('h3', {}, 'Películas'),
-                    el('div', { class: 'ntv-row', onchange: explainMovies },
+                    el('div', { class: 'ntv-row', onchange: explain },
                         number('Máximo por día', 'MoviesPerDay', 0, 12),
                         number('Máximo por semana', 'MoviesPerWeek', 0, 84, 'De lunes a domingo. 0: sin límite semanal.'),
                         number('Máximo por serie al día', 'MoviesPerSeriesPerDay', 1, 12),
@@ -294,17 +329,20 @@
                     el('h3', {}, 'Todo el canal'),
                     el('div', { class: 'ntv-row' },
                         number('Horas mínimas sin repetir', 'NoRepeatHours', 0, 168, 'Se cumple si el canal tiene contenido suficiente.')),
-                    el('div', { class: 'ntv-checks' }, check('Preferir programas de Halloween en octubre y de Navidad en diciembre', channel.SeasonalPrograms, value => { channel.SeasonalPrograms = value; })),
+                    el('div', { class: 'ntv-checks' }, checkbox('Preferir programas de Halloween en octubre y de Navidad en diciembre', channel.SeasonalPrograms, value => { channel.SeasonalPrograms = value; })),
                     hint('Se reconocen por su título o sus etiquetas en Jellyfin.')),
                     section('Programación', () => 'Próximas 24 horas', upcoming(channel)),
                     el('div', { class: 'ntv-buttons' }, button('Exportar este canal', () => exportChannels([channel], channel.Name.replace(/[\\/:*?"<>|]/g, '').trim() || 'canal')),
+                    button('Duplicar canal', () => duplicate(channel)),
+                    rawAddress(channel.Origin) ? button('Actualizar desde GitHub', () => updateChannel(channel, rawAddress(channel.Origin))) : null,
                     button('Eliminar canal', () => {
                         if (confirm('¿Eliminar el canal "' + channel.Name + '"? Se aplica al guardar.')) {
-                            config.Channels.splice(current, 1);
-                            current = 0;
-                            render();
+                            const place = inOrder().indexOf(channel);
+                            config.Channels.splice(config.Channels.indexOf(channel), 1);
+                            show(inOrder()[Math.min(place, config.Channels.length - 1)] || null);
                         }
                     })));
+                checkNumber();
             }
 
             // An image from this computer is stored inside the channel, so that it travels with it.
@@ -334,20 +372,83 @@
             }
 
             // Jellyfin returns ids without dashes, but stores the configuration with them.
-            const sameId = (a, b) => Boolean(a) && a.replace(/-/g, '').toLowerCase() === b.replace(/-/g, '').toLowerCase();
+            const plainId = id => (id || '').replace(/-/g, '').toLowerCase();
+
+            // What the library answered about each title of the channels: first the promise, then the answer. Asking takes a query per series.
+            let known = new WeakMap();
+            let found = new WeakMap();
+
+            /** Asks about the titles that are still unknown, all at once. */
+            function check(channel) {
+                const unknown = { Series: channel.Series.filter(source => !known.has(source)), Movies: channel.Movies.filter(source => !known.has(source)) };
+                const answer = unknown.Series.length || unknown.Movies.length ? post('Check', { ...channel, ...unknown, Logo: '', History: '' }) : null;
+                Object.entries(unknown).forEach(([kind, sources]) => sources.forEach((source, index) => {
+                    const mine = answer.then(result => { found.set(source, result[kind][index]); return result[kind][index]; });
+                    known.set(source, mine);
+                    // Asked again the next time.
+                    mine.catch(() => known.delete(source));
+                }));
+            }
+
+            /** The channel may have been imported before the title was in the library: then only the server knows its id. */
+            const idOf = source => found.get(source)?.ItemId || source.ItemId;
+
+            const names = sources => sources.length ? sources.length + ': ' + sources.map(source => source.Name).join(', ') : 'Ninguna';
 
             const identity = item => ({
                 ItemId: item.Id, Name: item.Name, OriginalTitle: item.OriginalTitle || null, Year: item.ProductionYear || null,
                 Tvdb: item.ProviderIds?.Tvdb || null, Tmdb: item.ProviderIds?.Tmdb || null, Imdb: item.ProviderIds?.Imdb || null
             });
 
-            function remove(list, entry) {
-                list.splice(list.indexOf(entry), 1);
-                render();
-            }
+            const plain = text => (text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-            function card(title, onRemove, ...content) {
-                return el('div', { class: 'ntv-source' }, el('header', {}, el('strong', {}, title), button('Quitar', onRemove)), ...content);
+            /** The titles of a channel by name. Changing one leaves the others alone, so that a long list keeps its place. */
+            function sourceList(channel, kind, explain) {
+                const sources = channel[kind];
+                const list = el('div', {});
+                const count = el('span', { role: 'status' });
+                const box = el('input', {
+                    type: 'search', class: 'emby-input', placeholder: 'Filtrar la lista', autocomplete: 'off', oninput: () => filter(),
+                    onkeydown: event => { if (event.key === 'Enter') event.preventDefault(); }
+                });
+                box.setAttribute('aria-label', 'Filtrar la lista');
+                let onlyMissing = false;
+                const tools = el('div', { class: 'ntv-find' }, box, checkbox('Solo las que faltan', false, value => { onlyMissing = value; filter(); }), count);
+                const filter = () => {
+                    const text = plain(box.value.trim());
+                    const cards = [...list.children];
+                    cards.forEach(node => {
+                        node.hidden = !(plain(node.source.Name).includes(text) || plain(node.source.OriginalTitle).includes(text))
+                            || (onlyMissing && found.get(node.source)?.Found !== false);
+                    });
+                    const shown = cards.filter(node => !node.hidden).length;
+                    count.textContent = shown === cards.length ? '' : shown ? shown + ' de ' + cards.length : 'Ninguna coincide.';
+                    tools.hidden = cards.length < 9 && !text && !onlyMissing;
+                };
+                const place = source => {
+                    const node = (kind === 'Series' ? seriesCard : movieCard)(source, known.get(source), () => {
+                        const next = node.nextElementSibling || node.previousElementSibling;
+                        sources.splice(sources.indexOf(source), 1);
+                        node.remove();
+                        filter();
+                        explain();
+                        next?.querySelector('summary, button')?.focus();
+                    }, explain);
+                    node.source = source;
+                    const after = [...list.children].find(other => other.source.Name.localeCompare(source.Name, 'es') > 0);
+                    list.insertBefore(node, after || null);
+                    known.get(source).then(filter, () => {});
+                };
+                sources.forEach(place);
+                filter();
+                list.addEventListener('ntv-added', event => {
+                    check(channel);
+                    place(event.detail);
+                    filter();
+                    explain();
+                });
+                list.classList.add('ntv-sources');
+                return el('div', {}, tools, list);
             }
 
             // A title the library lacks: says exactly which one it is, so that it can be found.
@@ -361,49 +462,70 @@
                 if (source.Imdb) container.append(link('IMDb', 'https://www.imdb.com/title/' + encodeURIComponent(source.Imdb)));
             }
 
-            function movieCard(channel, source, status) {
+            function movieCard(source, status, onRemove) {
                 const note = el('div', {});
                 status.then(result => { if (!result.Found) showMissing(note, source, { tvdb: 'movie', tmdb: 'movie' }); }, () => {});
-                return card(source.Name, () => remove(channel.Movies, source), note);
+                return el('div', { class: 'ntv-source' }, el('header', {}, el('strong', {}, source.Name), button('Quitar', onRemove)), note);
             }
 
-            function seriesCard(channel, source, status) {
+            function seriesCard(source, status, onRemove, explain) {
                 const note = el('div', {});
                 const seasons = el('div', { class: 'ntv-checks' }, 'Comprobando…');
                 const movies = el('div', { class: 'ntv-checks' });
+                const brief = el('span', {});
+                const node = el('details', { class: 'ntv-source' }, el('summary', {}, el('strong', {}, source.Name), brief), note, seasons, movies,
+                    el('div', { class: 'ntv-buttons' }, button('Quitar serie', onRemove)));
                 status.then(result => {
                     const available = result.Seasons;
                     if (!result.Found) showMissing(note, source, { tvdb: 'series', tmdb: 'tv' });
+                    const describe = () => {
+                        const lost = source.Seasons.filter(number => !available.includes(number));
+                        const films = source.IncludeMovies ? result.Movies.filter(movie => !movie.Excluded).length : 0;
+                        brief.textContent = [
+                            result.Found ? '' : 'No está en tu biblioteca',
+                            !source.IncludeEpisodes ? 'Sin episodios' : source.Seasons.length ? 'T' + source.Seasons.join(', T') : 'Todas las temporadas',
+                            source.IncludeSpecials ? 'especiales' : '',
+                            films ? count(films, 'película', 'películas') : '',
+                            result.Found && lost.length ? 'falta T' + lost.join(', T') : ''
+                        ].filter(Boolean).join(' · ');
+                    };
                     // Seasons the channel asks for are listed even when the library lacks them.
                     const numbers = [...new Set([...available, ...source.Seasons])].filter(number => number > 0).sort((a, b) => a - b);
                     const label = (text, number) => result.Found && !available.includes(number) ? text + ' (falta)' : text;
-                    const draw = () => seasons.replaceChildren(
-                        check('Todas las temporadas', source.IncludeEpisodes && source.Seasons.length === 0, value => {
-                            source.IncludeEpisodes = value;
-                            source.Seasons = [];
-                            draw();
-                        }),
-                        ...numbers.map(number => check(label('T' + number, number), source.Seasons.includes(number), value => {
-                            source.Seasons = value ? [...source.Seasons, number].sort((a, b) => a - b) : source.Seasons.filter(other => other !== number);
-                            source.IncludeEpisodes = source.Seasons.length > 0;
-                            draw();
-                        })),
-                        check(source.IncludeSpecials ? label('Especiales', 0) : 'Especiales', source.IncludeSpecials, value => { source.IncludeSpecials = value; }));
+                    const draw = () => {
+                        describe();
+                        seasons.replaceChildren(
+                            checkbox('Todas las temporadas', source.IncludeEpisodes && source.Seasons.length === 0, value => {
+                                source.IncludeEpisodes = value;
+                                source.Seasons = [];
+                                draw();
+                            }),
+                            ...numbers.map(number => checkbox(label('T' + number, number), source.Seasons.includes(number), value => {
+                                source.Seasons = value ? [...source.Seasons, number].sort((a, b) => a - b) : source.Seasons.filter(other => other !== number);
+                                source.IncludeEpisodes = source.Seasons.length > 0;
+                                draw();
+                            })),
+                            checkbox(source.IncludeSpecials ? label('Especiales', 0) : 'Especiales', source.IncludeSpecials, value => { source.IncludeSpecials = value; describe(); }));
+                    };
                     const drawMovies = () => movies.replaceChildren(
-                        check('Sus películas', source.IncludeMovies, value => { source.IncludeMovies = value; drawMovies(); }),
+                        checkbox('Sus películas', source.IncludeMovies, value => { source.IncludeMovies = value; drawMovies(); describe(); explain(); }),
                         ...(!source.IncludeMovies ? [] : !result.Movies.length ? [hint('Ninguna en tu biblioteca; se agregan solas cuando las subas.')]
-                            : result.Movies.map(movie => check(movie.Source.Name + (movie.Source.Year ? ' (' + movie.Source.Year + ')' : ''), !movie.Excluded, value => {
+                            : result.Movies.map(movie => checkbox(movie.Source.Name + (movie.Source.Year ? ' (' + movie.Source.Year + ')' : ''), !movie.Excluded, value => {
                                 movie.Excluded = !value;
                                 source.ExcludedMovies = result.Movies.filter(other => other.Excluded).map(other => other.Source);
+                                describe();
+                                explain();
                             }))));
                     draw();
                     drawMovies();
-                }, () => { seasons.textContent = 'No se pudo comprobar esta serie.'; });
-                return card(source.Name, () => remove(channel.Series, source), note, seasons, movies);
+                }, () => { brief.textContent = seasons.textContent = 'No se pudo comprobar esta serie.'; });
+                return node;
             }
 
-            function search(label, type, isAdded, add) {
+            /** Looks in the library. The results stay after choosing one, to add several in a row. */
+            function search(label, type, sources, create) {
                 const results = el('div', { class: 'ntv-results' });
+                const note = el('div', { class: 'fieldDescription', role: 'status' });
                 let timer;
                 let request = 0;
                 const box = el('input', {
@@ -414,23 +536,28 @@
                         timer = setTimeout(async () => {
                             const mine = ++request;
                             const text = box.value.trim();
-                            const found = text ? await ApiClient.getItems(ApiClient.getCurrentUserId(), {
+                            const answer = text ? await ApiClient.getItems(ApiClient.getCurrentUserId(), {
                                 SearchTerm: text, IncludeItemTypes: type, Recursive: true, Limit: 25, EnableImages: false, Fields: 'ProviderIds,OriginalTitle'
-                            }) : { Items: [] };
+                            }).catch(() => null) : { Items: [] };
                             if (mine !== request) return;
-                            const items = found.Items.filter(item => !isAdded(item));
-                            results.replaceChildren(...items.map(item => button(
-                                item.Name + (item.ProductionYear ? ' (' + item.ProductionYear + ')' : ''), () => {
-                                    add(item);
-                                    render();
-                                    // Ready to look for the next one.
-                                    page.querySelector('[name="search' + type + '"]').focus();
-                                })));
-                            if (text && !items.length) results.textContent = found.Items.length ? 'Ya está en el canal.' : 'No está en tu biblioteca.';
+                            const items = (answer?.Items || []).filter(item => !sources.some(source => plainId(idOf(source)) === plainId(item.Id)));
+                            note.textContent = !answer ? 'No se pudo buscar. Inténtalo otra vez.' : !text || items.length ? '' : answer.Items.length ? 'Ya está en el canal.' : 'No está en tu biblioteca.';
+                            results.replaceChildren(...items.map(item => {
+                                const option = button(item.Name + (item.ProductionYear ? ' (' + item.ProductionYear + ')' : ''), () => {
+                                    const source = create(item);
+                                    sources.push(source);
+                                    results.closest('.ntv-body').querySelector('.ntv-sources').dispatchEvent(new CustomEvent('ntv-added', { detail: source }));
+                                    note.textContent = 'Se agregó ' + item.Name + '.';
+                                    const next = option.nextElementSibling || option.previousElementSibling || box;
+                                    option.remove();
+                                    next.focus();
+                                });
+                                return option;
+                            }));
                         }, 300);
                     }
                 });
-                return labelled(label, box, results);
+                return labelled(label, box, note, results);
             }
 
             const post = (action, body) => ApiClient.ajax({
@@ -452,30 +579,55 @@
                 }
             }
 
-            /** Adds the channels of each package. Reads them all first, so that a bad one leaves nothing half done. */
-            async function importChannels(readers) {
-                let channels;
+            /**
+             * Reads the channels of each package, all before returning, so that a bad one leaves nothing half done. Null if one fails.
+             * Only a package with a single channel tells where to update it from.
+             */
+            async function readChannels(packages) {
                 Dashboard.showLoadingMsg();
                 try {
-                    channels = (await Promise.all(readers.map(async read => post('Import', await read())))).flat();
+                    return (await Promise.all(packages.map(async ({ read, origin }) => {
+                        const channels = await post('Import', await read());
+                        if (origin && channels.length === 1) channels[0].Origin = origin;
+                        return channels;
+                    }))).flat();
                 } catch (error) {
                     const reason = error instanceof Response ? await error.text().catch(() => '') : error.reason || '';
                     Dashboard.alert('No se pudo importar. ' + (!reason || reason.startsWith('{') ? 'No es un archivo de canales de NostalgiaTV.' : reason.replace(/^"|"$/g, '')));
-                    return;
+                    return null;
                 } finally {
                     Dashboard.hideLoadingMsg();
                 }
-                if (!channels.length) return;
-                current = config.Channels.length;
-                general = importing = false;
+            }
+
+            const fromGitHub = address => ({ origin: address, read: () => download(address) });
+
+            async function importChannels(packages) {
+                const channels = await readChannels(packages);
+                if (!channels?.length) return;
                 channels.forEach(channel => {
-                    const used = new Set(config.Channels.map(other => other.Number));
-                    while (used.has(channel.Number)) channel.Number++;
+                    channel.Number = freeNumber(channel.Number);
                     config.Channels.push(channel);
                 });
-                render();
+                show(channels[0]);
                 showState();
                 Dashboard.alert('Canales importados: ' + channels.length + '. Revísalos y pulsa Guardar.');
+            }
+
+            /** Brings the published version of a channel, and keeps what tells it apart on this server. */
+            async function updateChannel(channel, address) {
+                if (!confirm('¿Actualizar "' + channel.Name + '" con la versión de GitHub? Se reemplazan sus series, películas, mezcla, logo e historia, y se pierden los cambios que les hiciste. Se conservan el nombre, el número y el audio preferido.')) return;
+                const channels = await readChannels([fromGitHub(address)]);
+                if (!channels) return;
+                if (channels.length !== 1) {
+                    Dashboard.alert('Ese archivo ya no contiene un solo canal. Impórtalo de nuevo.');
+                    return;
+                }
+                const { Id, Name, Number: number, Enabled, AudioPreference } = channel;
+                Object.assign(channel, channels[0], { Id, Name, Number: number, Enabled, AudioPreference: AudioPreference || channels[0].AudioPreference });
+                show(channel);
+                showState();
+                Dashboard.alert('Canal actualizado. Revísalo y pulsa Guardar.');
             }
 
             /** The browser downloads it, not the server: nothing about the library is sent. */
@@ -490,7 +642,7 @@
             /** The address of the file itself, from the link of its page on GitHub. Null if it is something else. */
             function rawAddress(link) {
                 let url;
-                try { url = new URL(link); } catch { return null; }
+                try { url = new URL(link || ''); } catch { return null; }
                 if (url.protocol !== 'https:') return null;
                 if (['raw.githubusercontent.com', 'gist.githubusercontent.com'].includes(url.hostname)) return url.href;
                 const file = url.hostname === 'github.com' && url.pathname.match(/^\/([^/]+\/[^/]+)\/(?:blob|raw)\/(.+)$/);
@@ -499,19 +651,21 @@
 
             function renderImporter() {
                 const list = el('div', {}, hint('Cargando…'));
-                const isAdded = example => config.Channels.some(channel => channel.Name === example.Name);
-                const take = chosen => importChannels(chosen.map(example => () => download(examples + encodeURIComponent(example.File))));
-                download(examples + 'index.json').then(found => {
-                    const left = found.filter(example => !isAdded(example));
-                    const count = (number, one, many) => number + ' ' + (number === 1 ? one : many);
+                const address = example => examples + encodeURIComponent(example.File);
+                // Those imported before the origin was kept are recognized by their name.
+                const installed = example => config.Channels.find(channel => channel.Origin ? channel.Origin === address(example) : channel.Name === example.Name);
+                const take = chosen => importChannels(chosen.map(example => fromGitHub(address(example))));
+                download(examples + 'index.json').then(offered => {
+                    const left = offered.filter(example => !installed(example));
                     list.replaceChildren(
-                        ...found.map(example => {
-                            const add = button(isAdded(example) ? 'Ya está' : 'Importar', () => take([example]));
-                            add.disabled = isAdded(example);
-                            add.setAttribute('aria-label', add.textContent + ': ' + example.Name);
+                        ...offered.map(example => {
+                            const mine = installed(example);
+                            const action = mine ? button('Actualizar', () => updateChannel(mine, address(example))) : button('Importar', () => take([example]));
+                            action.setAttribute('aria-label', action.textContent + ': ' + example.Name);
                             return el('div', { class: 'ntv-source' }, el('header', {},
                                 el('div', {}, el('strong', {}, example.Name),
-                                    hint(example.Description + ' ' + count(example.Series, 'serie', 'series') + ' y ' + count(example.Movies, 'película', 'películas') + '.')), add));
+                                    hint(example.Description + ' ' + count(example.Series, 'serie', 'series') + ' y ' + count(example.Movies, 'película', 'películas') + '.'),
+                                    mine ? hint('Ya lo tienes: ' + mine.Number + ' · ' + mine.Name + '.') : null), action));
                         }),
                         left.length > 1 ? el('div', { class: 'ntv-buttons' }, button('Importar los ' + left.length, () => take(left), 'button-submit')) : '');
                 }).catch(error => list.replaceChildren(hint('No se pudo cargar la lista. ' + (error.reason || '')), el('div', { class: 'ntv-buttons' }, button('Reintentar', renderImporter))));
@@ -519,7 +673,7 @@
                 const note = hint('Sirve el enlace de un archivo .nostalgiatv.json en un repositorio público.');
                 const fromLink = () => {
                     const address = rawAddress(link.value.trim());
-                    if (address) importChannels([() => download(address)]);
+                    if (address) importChannels([fromGitHub(address)]);
                     else Dashboard.alert('Pega el enlace de un archivo de GitHub, como https://github.com/usuario/repositorio/blob/main/canal.nostalgiatv.json');
                 };
                 const link = el('input', {
@@ -539,7 +693,7 @@
             ref('file').addEventListener('change', event => {
                 const files = Array.from(event.target.files);
                 event.target.value = '';
-                if (files.length) importChannels(files.map(file => async () => JSON.parse(await file.text())));
+                if (files.length) importChannels(files.map(file => ({ read: async () => JSON.parse(await file.text()) })));
             });
             ref('exportAll').addEventListener('click', () => exportChannels(config.Channels, 'canales'));
 
@@ -603,6 +757,7 @@
                 const closed = event.target.closest('details:not([open])');
                 if (closed) closed.open = true;
                 if (!general && ref('general').contains(event.target)) { general = true; importing = false; render(); }
+                else if ((general || importing) && ref('editor').contains(event.target)) { show(current); setTimeout(() => ref('form').reportValidity()); }
             }, true);
 
             // Leaving with changes asks first. Jellyfin discards the page without telling it, so these end on their own.
@@ -628,7 +783,7 @@
                     config = await ApiClient.getPluginConfiguration(pluginId);
                     stored = JSON.stringify(config);
                     saved = new Set(config.Channels.map(channel => channel.Id));
-                    current = 0;
+                    current = inOrder()[0] || null;
                     general = importing = false;
                     ref('height').value = String(config.VideoHeight);
                     ref('bitrate').value = config.VideoBitrateKbps;
@@ -647,12 +802,20 @@
 
             ref('form').addEventListener('submit', async event => {
                 event.preventDefault();
+                const repeated = config.Channels.find(sameNumber);
+                if (repeated) {
+                    show(repeated);
+                    ref('form').reportValidity();
+                    return;
+                }
                 Dashboard.showLoadingMsg();
                 readGeneral();
                 try {
                     Dashboard.processPluginConfigurationUpdateResult(await ApiClient.updatePluginConfiguration(pluginId, config));
                     stored = JSON.stringify(config);
                     saved = new Set(config.Channels.map(channel => channel.Id));
+                    known = new WeakMap();
+                    found = new WeakMap();
                     render();
                     showState();
                 } catch {

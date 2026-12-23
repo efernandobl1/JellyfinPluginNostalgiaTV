@@ -29,9 +29,10 @@ public sealed class SharedChannel : ChannelConfiguration
 }
 
 /// <summary>Whether this server has something a channel needs, in the order the channel lists it.</summary>
+/// <param name="ItemId">The item found, which the channel may not know yet; null if there is none.</param>
 /// <param name="Seasons">Season numbers with files; 0 is the specials. Null for movies.</param>
 /// <param name="Movies">Movies recognized as belonging to the series, also those the channel excludes.</param>
-public sealed record SourceStatus(bool Found, List<int>? Seasons = null, List<RelatedMovie>? Movies = null);
+public sealed record SourceStatus(bool Found, Guid? ItemId = null, List<int>? Seasons = null, List<RelatedMovie>? Movies = null);
 
 public sealed record RelatedMovie(MovieSource Source, bool Excluded);
 
@@ -53,6 +54,7 @@ public sealed partial class ChannelPackager(LibraryMatcher matcher, ScheduleServ
             NameRelatedMovies(channel, movies);
             channel.Schedule = ScheduleOf(channel);
             channel.Id = Guid.Empty;
+            channel.Origin = null;
             channel.Logo = ChannelLogo.ToPortable(channel.Logo);
             foreach (var source in SourcesOf(channel))
             {
@@ -90,6 +92,7 @@ public sealed partial class ChannelPackager(LibraryMatcher matcher, ScheduleServ
         foreach (var channel in package.Channels)
         {
             channel.Id = Guid.NewGuid();
+            channel.Origin = null; // Whoever wrote the file does not choose from where it is updated.
             channel.Name = Clean(channel.Name) ?? "Canal importado";
             channel.AudioPreference = Clean(channel.AudioPreference) ?? string.Empty;
             // Never a path: it would let the file read images of this server.
@@ -222,10 +225,10 @@ public sealed partial class ChannelPackager(LibraryMatcher matcher, ScheduleServ
         var movies = matcher.AllMovies();
         return new(
             [.. channel.Series.Select(source => matcher.Find(source) is { } series
-                ? new SourceStatus(true, SeasonsOf(series), [.. LibraryMatcher.MoviesOf(source, series, movies)
+                ? new SourceStatus(true, series.Id, SeasonsOf(series), [.. LibraryMatcher.MoviesOf(source, series, movies)
                     .Select(movie => new RelatedMovie(Describe(movie), LibraryMatcher.IsExcluded(source, movie)))])
-                : new SourceStatus(false, [], []))],
-            [.. channel.Movies.Select(source => new SourceStatus(matcher.Find(source) is not null))]);
+                : new SourceStatus(false, null, [], []))],
+            [.. channel.Movies.Select(source => matcher.Find(source) is { } movie ? new SourceStatus(true, movie.Id) : new SourceStatus(false))]);
     }
 
     private List<int> SeasonsOf(BaseItem series) =>

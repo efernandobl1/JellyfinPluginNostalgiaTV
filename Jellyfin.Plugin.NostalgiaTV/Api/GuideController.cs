@@ -48,11 +48,12 @@ public sealed class GuideController(ScheduleService schedules, ChannelStreamFact
             return BadRequest("The range must be between 0 and 2 days.");
         }
 
+        var items = NostalgiaLiveTvService.FindItems(libraryManager);
         var crtInVideo = streams.LookForCurrentApp().Crt is not null;
         return Plugin.Instance.Configuration.Channels.Where(channel => channel.Enabled).OrderBy(channel => channel.Number)
             .Select(channel => new GuideChannel(
                 channel.Id,
-                NostalgiaLiveTvService.FindItem(libraryManager, channel.Id)?.Id,
+                items[NostalgiaLiveTvService.ChannelKey(channel.Id)].FirstOrDefault()?.Id,
                 channel.Number,
                 channel.Name,
                 channel.History,

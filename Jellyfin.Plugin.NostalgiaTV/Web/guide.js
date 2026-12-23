@@ -477,11 +477,11 @@
     const CRT_KEY = 'ntv.crt';
     // Farther apart they no longer look like the lines of a tube.
     const MAX_DENSITY = 5;
-    const CRT_DEFAULTS = { enabled: true, curvature: true, vignette: true, animated: false, intensity: 20, density: 2 };
+    const CRT_DEFAULTS = { enabled: true, curvature: true, vignette: true, animated: false, intensity: 20, density: 1 };
     const CRT_LOOKS = {
-        Suave: { enabled: true, curvature: false, vignette: false, animated: false, intensity: 10, density: 2 },
+        Suave: { enabled: true, curvature: false, vignette: false, animated: false, intensity: 10, density: 1 },
         Normal: CRT_DEFAULTS,
-        Fuerte: { enabled: true, curvature: true, vignette: true, animated: true, intensity: 50, density: 2 }
+        Fuerte: { enabled: true, curvature: true, vignette: true, animated: true, intensity: 50, density: 1 }
     };
     const crt = { ...CRT_DEFAULTS };
     let crtPanel = null;
@@ -590,11 +590,12 @@
     async function offerInPlayer(page) {
         for (let attempt = 0; attempt < 15 && page.isConnected && !page.classList.contains('hide'); attempt++) {
             try {
-                const now = Date.now();
-                const [rows, session] = await Promise.all([fetchGuide(now, now + MINUTE), ownSession()]);
-                const item = session?.NowPlayingItem;
+                const item = (await ownSession())?.NowPlayingItem;
                 if (item) {
                     const existing = page.querySelector('.btnNostalgiaGuide');
+                    // Films and episodes are no channel: the schedule is not even asked for.
+                    const now = Date.now();
+                    const rows = item.Type === 'TvChannel' ? await fetchGuide(now, now + MINUTE) : [];
                     const channel = rows.find(row => row.ItemId === item.Id);
                     if (!channel) {
                         existing?.remove();
@@ -614,7 +615,10 @@
                     if (!channel.CrtInVideo) drawCrt();
                     return;
                 }
-            } catch { /* Not ready yet, or no access to Live TV. */ }
+            } catch (error) {
+                // No access to Live TV: asking again does not help. Anything else may be ready in a moment.
+                if ([401, 403].includes(error?.status)) return;
+            }
             await new Promise(resolve => setTimeout(resolve, 1000));
         }
     }

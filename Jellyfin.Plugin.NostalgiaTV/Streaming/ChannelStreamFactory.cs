@@ -121,7 +121,11 @@ public sealed class ChannelStreamFactory(
     }
 
     internal ScheduledProgram? GetProgramAt(ChannelConfiguration channel, DateTime utc) =>
-        schedules.GetProgramAt(Plugin.Instance.Configuration.Channels.FirstOrDefault(item => item.Id == channel.Id) ?? channel, utc);
+        schedules.GetProgramAt(Current(channel), utc);
+
+    /// <summary>The channel with the settings saved since it went on air.</summary>
+    private static ChannelConfiguration Current(ChannelConfiguration channel) =>
+        Plugin.Instance.Configuration.Channels.FirstOrDefault(item => item.Id == channel.Id) ?? channel;
 
     internal FileInput? GetInput(ChannelConfiguration channel, ScheduledProgram program, TimeSpan seek)
     {
@@ -134,6 +138,10 @@ public sealed class ChannelStreamFactory(
             .OrderBy(stream => stream.Index).ToList();
         return new FileInput(video.Path, seek, AudioTrackPicker.Pick(audio, channel.AudioPreference));
     }
+
+    /// <summary>Puts something else in what remains of a program that cannot be played.</summary>
+    internal bool Replace(ChannelConfiguration channel, ScheduledProgram program, DateTime utc) =>
+        schedules.Replace(Current(channel), program, utc, id => libraryManager.GetItemById(id) is Video video && File.Exists(video.Path));
 
     internal string? GetMask(CrtLook? look, OutputSettings output)
     {

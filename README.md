@@ -77,7 +77,7 @@ También funciona con flechas, para controles remotos.
 
 El botón **CRT** del reproductor imita un televisor de tubo: líneas con intensidad y separación ajustables, curvatura,
 bordes oscuros y animación. Trae tres estilos listos: Suave, Normal y Fuerte. La separación va de 1 a 5; en 1 las líneas
-están lo más juntas posible, una oscura y una clara. Solo se aplica a estos canales, y cada navegador recuerda sus ajustes.
+están lo más juntas posible, una oscura y una clara. De fábrica vienen al 20 % y con separación 1. Solo se aplica a estos canales, y cada navegador recuerda sus ajustes.
 
 ## Android TV, móvil y otras apps
 
@@ -114,6 +114,9 @@ La programación importada se emite una vez, en el mismo día de la semana y hor
 viejo. Los episodios que faltan se rellenan con otros y recuperan su lugar si los agregas durante esa semana. Después, el
 canal sigue con su propia mezcla. "Volver a barajar" descarta la programación importada.
 
+**Actualizar.** Un canal importado de GitHub se puede actualizar desde ahí, en su página o en la lista. Cambian sus series,
+películas, mezcla, logo e historia; se conservan nombre, número y audio preferido.
+
 ### Canales listos para importar
 
 En **Importar canales** aparecen los de la carpeta [`examples/`](examples): cuatro canales con lo que se veía en Guatemala: señales de cable para México, Centroamérica o
@@ -141,7 +144,8 @@ toda Latinoamérica. Cada uno incluye logo, historia, fechas, series, temporadas
 
 Todo se convierte al mismo formato (H.264 y AAC, 16:9), así el cambio de episodio no se nota. Solo se codifica mientras
 alguien mira, y los espectadores de un canal comparten la codificación. Usa la aceleración por hardware elegida
-en Jellyfin y pasa a software si falla. Un archivo dañado se reemplaza por una carta de ajuste.
+en Jellyfin y pasa a software si falla. Si un archivo falta o está dañado, otros programas del canal ocupan su hueco y el
+resto del horario no se mueve. Si no se puede leer ninguno, sale una carta de ajuste y se vuelve a intentar cada minuto.
 
 No se emiten discos (ISO, BDMV) ni archivos `.strm`. Los canales no se pueden pausar a largo plazo ni grabar.
 
@@ -151,7 +155,7 @@ Anuncios y bumpers: todavía no existen. El emisor ya une archivos distintos en 
 
 ## Desarrollo
 
-`dotnet test` ejecuta las pruebas. La página de configuración no puede usar `${...}`: Jellyfin lo interpreta como
+`dotnet test` ejecuta las pruebas, y GitHub también en cada cambio. La página de configuración no puede usar `${...}`: Jellyfin lo interpreta como
 una clave de traducción.
 
 ## Publicar una versión

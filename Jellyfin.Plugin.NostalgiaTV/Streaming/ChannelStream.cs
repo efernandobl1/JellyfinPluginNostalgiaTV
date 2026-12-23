@@ -21,6 +21,12 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
     private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan MinimumPiece = TimeSpan.FromSeconds(1);
 
+    /// <summary>How long the test card airs before looking for the files again.</summary>
+    private static readonly TimeSpan TestCardLength = TimeSpan.FromMinutes(1);
+
+    /// <summary>Replacements that may fail in a row before the test card.</summary>
+    private const int MaximumReplacements = 3;
+
     /// <summary>MPEG-TS clocks count 33 bits at 90 kHz and start over every 26.5 hours.</summary>
     private static readonly TimeSpan ClockPeriod = TimeSpan.FromSeconds((1L << 33) / 90000d);
 
@@ -124,6 +130,7 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
         // The extra seconds keep the first timestamps positive.
         var epoch = DateTime.UtcNow - TimeSpan.FromSeconds(10);
         var airTime = DateTime.UtcNow;
+        var replacements = 0;
         while (true)
         {
             token.ThrowIfCancellationRequested();
@@ -144,46 +151,89 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
             var input = _factory.GetInput(_channel, program, airTime - program.StartUtc);
             if (input is null)
             {
-                _factory.Logger.LogWarning("Item {Item} on channel {Channel} has no file; airing a test card", program.ItemId, _channel.Name);
+                _factory.Logger.LogWarning("Item {Item} on channel {Channel} has no file", program.ItemId, _channel.Name);
+                if (TryReplace(program))
+                {
+                    continue;
+                }
             }
 
-            var (outcome, reached) = await PlayAsync(input, airTime, program.EndUtc, epoch, token).ConfigureAwait(false);
-            if (outcome == Outcome.Interrupted && reached - airTime < MinimumPiece)
+            var end = input is null ? EndOfTestCard(program) : program.EndUtc;
+            var (outcome, reached) = await PlayAsync(input, airTime, end, epoch, token).ConfigureAwait(false);
+            if (input is null)
             {
-                if (_output.IsHardware)
+                ThrowIfFailed();
+            }
+            else if (!Failed(outcome, airTime, reached))
+            {
+                replacements = 0;
+            }
+            else
+            {
+                if (TryReplace(program))
                 {
-                    _factory.Logger.LogWarning("{Encoder} does not work here; channel {Channel} continues in software", _output.VideoEncoder, _channel.Name);
-                    _output = _output with { Hardware = HardwareAccelerationType.none };
                     continue;
                 }
 
-                if (input is null)
-                {
-                    throw new InvalidOperationException("ffmpeg cannot produce video; see the previous log entries.");
-                }
-
-                (outcome, reached) = await PlayAsync(null, airTime, program.EndUtc, epoch, token).ConfigureAwait(false);
-                if (outcome == Outcome.Interrupted && reached - airTime < MinimumPiece)
-                {
-                    throw new InvalidOperationException("ffmpeg cannot produce video; see the previous log entries.");
-                }
+                end = EndOfTestCard(program);
+                (outcome, reached) = await PlayAsync(null, airTime, end, epoch, token).ConfigureAwait(false);
+                ThrowIfFailed();
             }
 
             airTime = outcome switch
             {
-                Outcome.Finished => program.EndUtc,
+                Outcome.Finished => end,
                 Outcome.Lagging => DateTime.UtcNow,
                 _ => reached
             };
+
+            void ThrowIfFailed()
+            {
+                if (Failed(outcome, airTime, reached))
+                {
+                    throw new InvalidOperationException("ffmpeg cannot produce video; see the previous log entries.");
+                }
+            }
         }
+
+        bool TryReplace(ScheduledProgram program) => replacements++ < MaximumReplacements && _factory.Replace(_channel, program, airTime);
+
+        DateTime EndOfTestCard(ScheduledProgram program) =>
+            program.EndUtc - airTime > TestCardLength ? airTime + TestCardLength : program.EndUtc;
+    }
+
+    private static bool Failed(Outcome outcome, DateTime fromUtc, DateTime reached) =>
+        outcome == Outcome.Interrupted && reached - fromUtc < MinimumPiece;
+
+    /// <summary>
+    /// Airs one file (or a test card). The channel gives up the hardware only if the same program works without it:
+    /// otherwise the damaged part is the file.
+    /// </summary>
+    private async Task<(Outcome Outcome, DateTime Reached)> PlayAsync(FileInput? input, DateTime fromUtc, DateTime toUtc, DateTime epoch, CancellationToken token)
+    {
+        var result = await RunAsync(_output, input, fromUtc, toUtc, epoch, token).ConfigureAwait(false);
+        if (!_output.IsHardware || !Failed(result.Outcome, fromUtc, result.Reached))
+        {
+            return result;
+        }
+
+        var software = _output with { Hardware = HardwareAccelerationType.none };
+        result = await RunAsync(software, input, fromUtc, toUtc, epoch, token).ConfigureAwait(false);
+        if (!Failed(result.Outcome, fromUtc, result.Reached))
+        {
+            _factory.Logger.LogWarning("{Encoder} does not work here; channel {Channel} continues in software", _output.VideoEncoder, _channel.Name);
+            _output = software;
+        }
+
+        return result;
     }
 
     /// <summary>Airs one file (or a test card) and tells up to what moment it got.</summary>
-    private async Task<(Outcome Outcome, DateTime Reached)> PlayAsync(FileInput? input, DateTime fromUtc, DateTime toUtc, DateTime epoch, CancellationToken token)
+    private async Task<(Outcome Outcome, DateTime Reached)> RunAsync(OutputSettings settings, FileInput? input, DateTime fromUtc, DateTime toUtc, DateTime epoch, CancellationToken token)
     {
         var artwork = new Artwork(
-            _factory.GetMask(_look.Crt, _output),
-            _look.Banner ? _factory.GetBanner(_channel, fromUtc, _output, UniqueId) : null);
+            _factory.GetMask(_look.Crt, settings),
+            _look.Banner ? _factory.GetBanner(_channel, fromUtc, settings, UniqueId) : null);
         using var process = new Process { StartInfo = new ProcessStartInfo(_factory.FfmpegPath)
         {
             UseShellExecute = false,
@@ -191,12 +241,12 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
             RedirectStandardOutput = true,
             RedirectStandardError = true
         } };
-        foreach (var argument in FfmpegCommand.Build(_output, input, toUtc - fromUtc, fromUtc - epoch, artwork))
+        foreach (var argument in FfmpegCommand.Build(settings, input, toUtc - fromUtc, fromUtc - epoch, artwork))
         {
             process.StartInfo.ArgumentList.Add(argument);
         }
 
-        _factory.Logger.LogInformation("Channel {Channel} airs {File} from {Seek} with {Encoder}", _channel.Name, input?.Path ?? "a test card", input?.Seek, _output.VideoEncoder);
+        _factory.Logger.LogInformation("Channel {Channel} airs {File} from {Seek} with {Encoder}", _channel.Name, input?.Path ?? "a test card", input?.Seek, settings.VideoEncoder);
         process.Start();
         var errors = ReadLastLinesAsync(process.StandardError);
         var reached = fromUtc;
