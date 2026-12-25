@@ -27,7 +27,7 @@ public sealed class EpisodeTitleProvider(IProviderManager providerManager, IFile
         item is Episode episode
         && IsWanted(episode)
         && (episode.DateLastRefreshed == default || episode.DateLastSaved - episode.DateLastRefreshed < SaveTime) // Otherwise somebody may have edited it.
-        && ChangesFor(episode).Any;
+        && (ChangesFor(episode).Any || IsMisread(episode));
 
     public async Task<ItemUpdateType> FetchAsync(Episode item, MetadataRefreshOptions options, CancellationToken cancellationToken)
     {
@@ -100,7 +100,19 @@ public sealed class EpisodeTitleProvider(IProviderManager providerManager, IFile
             return false;
         }
 
-        if (places is null || !places.TryGetValue(item.Path, out var place) || IsAt(item, place))
+        if (places is null || !places.TryGetValue(item.Path, out var place))
+        {
+            if (!IsMisread(item))
+            {
+                return false;
+            }
+
+            var number = EpisodeFileName.Of(item)!.Number;
+            Move(item, new EpisodePlace(new EpisodeRange(number, number), null));
+            return true;
+        }
+
+        if (IsAt(item, place))
         {
             return false;
         }
@@ -112,7 +124,13 @@ public sealed class EpisodeTitleProvider(IProviderManager providerManager, IFile
             Refresh(other, replaceImages: false);
         }
 
-        logger.LogInformation("{File} contains episodes {First} to {Last}", Path.GetFileName(item.Path), place.Range.First, place.Range.Last);
+        Move(item, place);
+        return true;
+    }
+
+    private void Move(Episode item, EpisodePlace place)
+    {
+        logger.LogInformation("{File} becomes episodes {First} to {Last}", Path.GetFileName(item.Path), place.Range.First, place.Range.Last);
         item.IndexNumber = place.Range.First;
         item.IndexNumberEnd = place.Range.Last > place.Range.First ? place.Range.Last : null;
         if (!item.LockedFields.Contains(MetadataField.Name))
@@ -130,8 +148,9 @@ public sealed class EpisodeTitleProvider(IProviderManager providerManager, IFile
         item.ProductionYear = null;
         item.CommunityRating = null;
         item.ProviderIds = [];
-        return true;
     }
+
+    private static bool IsMisread(Episode item) => item.IndexNumber is { } number && EpisodeFileName.Of(item)?.IsMisread(number) == true;
 
     private static bool IsAt(Episode item, EpisodePlace place) =>
         item.IndexNumber == place.Range.First && (item.IndexNumberEnd ?? item.IndexNumber) == place.Range.Last;

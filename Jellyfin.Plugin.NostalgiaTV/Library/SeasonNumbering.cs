@@ -51,8 +51,8 @@ internal sealed class SeasonNumbering(IProviderManager providers)
 
         return entries.Zip(ranges).ToDictionary(pair => pair.First.Path, pair =>
         {
-            var titles = local[(pair.Second.First - 1)..pair.Second.Last];
-            return new EpisodePlace(pair.Second, titles.Exists(IsGeneric) ? null : string.Join(" / ", titles));
+            var titles = pair.Second.Last > local.Count ? [] : local[(pair.Second.First - 1)..pair.Second.Last];
+            return new EpisodePlace(pair.Second, titles.Count == 0 || titles.Exists(IsGeneric) ? null : string.Join(" / ", titles));
         });
     }
 

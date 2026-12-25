@@ -57,6 +57,33 @@ public class SharingTests
     }
 
     [Fact]
+    public void Announcements_never_delay_the_shared_programming()
+    {
+        var start = new DateTime(2026, 1, 5, 12, 0, 0, DateTimeKind.Utc);
+        var card = TimeSpan.FromSeconds(8);
+        var catalog = Enumerable.Range(0, 3).Select(_ => new CatalogItem(Guid.NewGuid(), Guid.NewGuid(), ProgramKind.Episode, TimeSpan.FromMinutes(22))).ToList();
+        List<ScheduledProgram> Follow(TimeSpan slot)
+        {
+            var selector = new ProgramSelector(catalog, [], new SelectorRules(new Quota(0), new Quota(0), Card: card), TimeZoneInfo.Utc, new Random(1));
+            var follower = new PlanFollower(selector, catalog.Select((item, index) => new PlannedItem(item, start + (slot * index), start + (slot * (index + 1)))));
+            var aired = new List<ScheduledProgram>();
+            for (var cursor = start; aired.Count < 4; cursor = aired[^1].EndUtc)
+            {
+                aired.Add(follower.Next(cursor));
+            }
+
+            return aired;
+        }
+
+        var without = Follow(TimeSpan.FromMinutes(22));
+        Assert.Equal([TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, card], without.Select(program => program.Card));
+        Assert.Equal(start.AddMinutes(44), without[2].StartUtc);
+
+        var with = Follow(TimeSpan.FromMinutes(22) + card);
+        Assert.All(with, program => Assert.Equal((card, TimeSpan.FromMinutes(22)), (program.Card, program.CardUtc - program.StartUtc)));
+    }
+
+    [Fact]
     public void Only_the_program_at_the_seam_of_the_week_is_cut()
     {
         // 458 programs of 22 minutes end 4 minutes before the week does; 459, 18 minutes after.

@@ -105,12 +105,87 @@ public class StreamingTests
     public void Overlays_use_the_inputs_that_follow_the_silent_track()
     {
         var output = new OutputSettings(720, 4000, MediaBrowser.Model.Entities.HardwareAccelerationType.none, null);
-        string Filter(FileInput input) => FfmpegCommand.Build(output, input, TimeSpan.FromMinutes(1), TimeSpan.Zero, new Artwork("m.pam", "b.png"))
+        string Filter(FileInput input) => FfmpegCommand.Build(output, input, TimeSpan.FromMinutes(1), TimeSpan.Zero, new Artwork("m.pgm", "b.png"))
             .SkipWhile(argument => argument != "-filter_complex").Skip(1).First();
 
-        Assert.Contains("[picture][1:v]", Filter(new FileInput("a.mkv", TimeSpan.Zero, 0)));
+        Assert.StartsWith("[1:v]format=gray", Filter(new FileInput("a.mkv", TimeSpan.Zero, 0)));
         Assert.Contains("[framed][2:v]", Filter(new FileInput("a.mkv", TimeSpan.Zero, 0)));
         Assert.Contains("[framed][3:v]", Filter(new FileInput("a.mkv", TimeSpan.Zero, null)));
+    }
+
+    [Fact]
+    public void The_logo_is_drawn_inside_the_program_and_below_the_crt_look()
+    {
+        var output = new OutputSettings(720, 4000, MediaBrowser.Model.Entities.HardwareAccelerationType.none, null);
+        var args = FfmpegCommand.Build(output, new FileInput("a.mkv", TimeSpan.Zero, 0), TimeSpan.FromMinutes(1), TimeSpan.Zero, new Artwork("m.pgm", null, "l.png"));
+        var filter = args.SkipWhile(argument => argument != "-filter_complex").Skip(1).First();
+
+        Assert.Equal(["file:a.mkv", "file:l.png", "file:m.pgm"], args.Where((_, index) => index > 0 && args[index - 1] == "-i"));
+        Assert.True(filter.IndexOf("[program][1:v]", StringComparison.Ordinal) < filter.IndexOf(",pad=", StringComparison.Ordinal));
+        Assert.StartsWith("[2:v]format=gray", filter);
+        Assert.True(filter.IndexOf("[program][1:v]", StringComparison.Ordinal) < filter.IndexOf("maskedmerge", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_card_is_read_only_once()
+    {
+        var output = new OutputSettings(720, 4000, HardwareAccelerationType.none, null);
+
+        var args = FfmpegCommand.Build(output, new FileInput("c.png", TimeSpan.Zero, null, IsCard: true), TimeSpan.FromSeconds(8), TimeSpan.Zero);
+
+        Assert.DoesNotContain("-loop", args);
+        Assert.Contains("tpad=stop=-1:stop_mode=clone", args[args.IndexOf("-filter_complex") + 1]);
+    }
+
+    [Fact]
+    public void A_mask_has_one_byte_per_point()
+    {
+        var file = CrtMask.Create(new CrtLook(true, true, 20, 1), 64, 36);
+
+        Assert.Equal("P5\n64 36\n255\n"u8.ToArray(), file[..13]);
+        Assert.Equal(13 + (64 * 36), file.Length);
+    }
+
+    [Fact]
+    public void A_viewer_who_joins_later_gets_what_follows()
+    {
+        var buffer = new BroadcastBuffer(TimeSpan.Zero);
+        buffer.Append([1]);
+        Thread.Sleep(20);
+        using var reader = buffer.OpenReader();
+        buffer.Append([2]);
+        var data = new byte[1];
+
+        Assert.Equal(1, reader.Read(data));
+        Assert.Equal(2, data[0]);
+        Assert.Equal(0, reader.Read(data));
+    }
+
+    [Theory]
+    [InlineData(255, 213, 33)] // A yellow logo.
+    [InlineData(217, 45, 138)]
+    [InlineData(0, 60, 180)]
+    public void The_color_of_a_card_comes_from_the_logo_and_leaves_the_text_readable(byte red, byte green, byte blue)
+    {
+        using var logo = new SkiaSharp.SKBitmap(60, 30);
+        logo.Erase(SkiaSharp.SKColors.White);
+        logo.Erase(new SkiaSharp.SKColor(red, green, blue), new SkiaSharp.SKRectI(0, 0, 20, 30));
+
+        var color = ChannelArt.ColorOf(logo);
+        var dark = ChannelArt.Darken(color);
+
+        Assert.Equal((red, green, blue), (color.Red, color.Green, color.Blue));
+        Assert.True(((0.2126 * dark.Red) + (0.7152 * dark.Green) + (0.0722 * dark.Blue)) / 255 <= 0.21);
+    }
+
+    [Fact]
+    public void A_card_fills_the_picture_even_without_any_image()
+    {
+        CardProgram[] programs = [new(DateTime.Now, new string('Ñ', 300), null, "no-existe.jpg"), new(DateTime.Now, "Los Simpson", "T1E1")];
+
+        using var image = SkiaSharp.SKBitmap.Decode(ChannelArt.CreateCard("Canal", null, programs, 1280, 720));
+
+        Assert.Equal((1280, 720), (image.Width, image.Height));
     }
 
     [Fact]

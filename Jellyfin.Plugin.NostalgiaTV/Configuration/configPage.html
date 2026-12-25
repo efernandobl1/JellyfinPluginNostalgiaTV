@@ -101,9 +101,10 @@
                 <div class="fieldDescription">Para archivos con varias historias ("S01E02 Burbujas - Pantalones rotos") o una por archivo ("1A" y "1B"). Corrige título, orden y número en todas tus bibliotecas la próxima vez que se escaneen. Respeta los títulos bloqueados y los que ya nombran todas las historias.</div>
 
                 <h2>Android TV, móvil y otras apps</h2>
-                <div class="fieldDescription">Estas apps no admiten botones de un plugin, así que el efecto y los horarios van dibujados en el video. Estos son los valores iniciales: cada dispositivo puede cambiarlos desde el menú de subtítulos (CC) del reproductor. En la web se manejan con sus propios botones.</div>
+                <div class="fieldDescription">Estas apps no admiten botones de un plugin, así que el efecto, el logo y los horarios van dibujados en el video. Estos son los valores iniciales: cada dispositivo puede cambiarlos desde el menú de subtítulos (CC) del reproductor. En la web se manejan con sus propios botones.</div>
                 <div class="ntv-checks">
                     <label><input type="checkbox" data-ref="banner"><span>Mostrar qué sigue al sintonizar y al empezar cada programa</span></label>
+                    <label><input type="checkbox" data-ref="logo"><span>Logo del canal en la esquina</span></label>
                 </div>
                 <div class="ntv-checks">
                     <label><input type="checkbox" data-ref="crt"><span>Imagen CRT</span></label>
@@ -139,7 +140,7 @@
             const page = document.querySelector('#NostalgiaTVPage');
             const pluginId = '7c1f0f0e-6c0b-4d0a-9a5e-2b7f4e3d9c15';
             const ref = name => page.querySelector('[data-ref="' + name + '"]');
-            const switches = { watched: 'MarkWatched', titles: 'ReadEpisodeTitles', banner: 'BannerInApps', crt: 'CrtInApps', curvature: 'CrtCurvature', vignette: 'CrtVignette' };
+            const switches = { watched: 'MarkWatched', titles: 'ReadEpisodeTitles', banner: 'BannerInApps', logo: 'LogoInApps', crt: 'CrtInApps', curvature: 'CrtCurvature', vignette: 'CrtVignette' };
             let config;
             let current = null;
             let saved = new Set();
@@ -225,7 +226,7 @@
                     History: '', StartDate: '', EndDate: '', Series: [], Movies: [],
                     SpecialsPerDay: 2, SpecialsPerWeek: 0, SpecialsPerSeriesPerDay: 2, SpecialsRestDays: 14,
                     MoviesPerDay: 1, MoviesPerWeek: 0, MoviesPerSeriesPerDay: 1, MoviesRestDays: 14,
-                    NoRepeatHours: 24, SeasonalPrograms: true
+                    NoRepeatHours: 24, SeasonalPrograms: true, AnnounceNext: true
                 };
                 config.Channels.push(channel);
                 show(channel);
@@ -349,7 +350,9 @@
                     el('div', { class: 'ntv-row' },
                         number('Horas mínimas sin repetir', 'NoRepeatHours', 0, 168, 'Se cumple si el canal tiene contenido suficiente.')),
                     el('div', { class: 'ntv-checks' }, checkbox('Preferir programas de Halloween en octubre y de Navidad en diciembre', channel.SeasonalPrograms, value => { channel.SeasonalPrograms = value; })),
-                    hint('Se reconocen por su título o sus etiquetas en Jellyfin.')),
+                    hint('Se reconocen por su título o sus etiquetas en Jellyfin.'),
+                    el('div', { class: 'ntv-checks' }, checkbox('Anunciar "A continuación…" entre programas', channel.AnnounceNext !== false, value => { channel.AnnounceNext = value; })),
+                    hint('Ocho segundos con el logo y el color del canal, y la imagen de lo que sigue. No tapa ningún programa. Cambiarlo rehace la programación desde el siguiente.')),
                     section('Programación', () => 'Próximas 24 horas', upcoming(channel)),
                     el('div', { class: 'ntv-buttons' }, button('Exportar este canal', () => exportChannels([channel], channel.Name.replace(/[\\/:*?"<>|]/g, '').trim() || 'canal')),
                     button('Duplicar canal', () => duplicate(channel)),

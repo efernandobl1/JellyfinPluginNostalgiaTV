@@ -6,8 +6,9 @@ internal sealed class BroadcastBuffer(TimeSpan joinDelay)
     private static readonly TimeSpan Retention = TimeSpan.FromMinutes(1);
 
     private readonly Lock _lock = new();
-    private readonly Queue<Chunk> _chunks = new();
+    private readonly Dictionary<long, Chunk> _chunks = [];
     private long _firstSequence;
+    private long _nextSequence;
     private int _readers;
     private DateTime _idleSinceUtc = DateTime.UtcNow;
 
@@ -28,11 +29,10 @@ internal sealed class BroadcastBuffer(TimeSpan joinDelay)
         lock (_lock)
         {
             var now = DateTime.UtcNow;
-            _chunks.Enqueue(new Chunk(now, data));
-            while (_chunks.Peek().AddedUtc < now - Retention)
+            _chunks[_nextSequence++] = new Chunk(now, data);
+            while (_chunks[_firstSequence].AddedUtc < now - Retention)
             {
-                _chunks.Dequeue();
-                _firstSequence++;
+                _chunks.Remove(_firstSequence++);
             }
         }
     }
@@ -44,7 +44,13 @@ internal sealed class BroadcastBuffer(TimeSpan joinDelay)
         {
             _readers++;
             var joinAt = DateTime.UtcNow - joinDelay;
-            return new Reader(this, _firstSequence + _chunks.TakeWhile(chunk => chunk.AddedUtc < joinAt).Count());
+            var sequence = _firstSequence;
+            while (sequence < _nextSequence && _chunks[sequence].AddedUtc < joinAt)
+            {
+                sequence++;
+            }
+
+            return new Reader(this, sequence);
         }
     }
 
@@ -59,8 +65,7 @@ internal sealed class BroadcastBuffer(TimeSpan joinDelay)
                 offset = 0;
             }
 
-            var index = sequence - _firstSequence;
-            return index < _chunks.Count ? _chunks.ElementAt((int)index).Data : null;
+            return _chunks.GetValueOrDefault(sequence)?.Data;
         }
     }
 

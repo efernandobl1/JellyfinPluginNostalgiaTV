@@ -1,5 +1,5 @@
-// What the plugin adds to the web client: the schedule, drawn while the channel keeps playing behind it, the CRT look for any
-// video, and 24 hours of a series from its page.
+// What the plugin adds to the web client: the schedule, drawn while the channel keeps playing behind it, a remote to change
+// channels, the CRT look for any video, and 24 hours of a series from its page.
 (() => {
     'use strict';
 
@@ -17,9 +17,9 @@
         #ntvStation + .pageTitle { opacity: .8; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         @media (max-width: 40em) { #ntvStation { margin-right: .5em; } #ntvStation img + span { display: none; } }
         .cardImageContainer[style*="tag=ntv"] { background-size: contain !important; }
-        #ntvGuide, #ntvCrtPanel { animation: ntv-in .22s cubic-bezier(.2, .8, .2, 1); }
+        #ntvGuide, .ntv-sheet { animation: ntv-in .22s cubic-bezier(.2, .8, .2, 1); }
         @keyframes ntv-in { from { opacity: 0; transform: translateY(1.2em); } }
-        #ntvGuide .material-icons, #ntvCrtPanel .material-icons { font-size: 1.4em; line-height: 1; }
+        #ntvGuide .material-icons, .ntv-sheet .material-icons { font-size: 1.4em; line-height: 1; }
         #ntvGuide * { box-sizing: border-box; }
         #ntvGuide button, #ntvGuide input { font: inherit; color: inherit; cursor: pointer !important; }
         #ntvGuide :focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
@@ -35,7 +35,7 @@
         #ntvGuide .ntv-bar input { flex: 0 1 15em; min-width: 8em; padding: .45em .9em; border: 1px solid #55534a; border-radius: 2em; background: #1c1c19; cursor: text !important; }
         #ntvGuide .ntv-chip { padding: .45em .9em; border: 1px solid #55534a; border-radius: 2em; background: #1c1c19; white-space: nowrap; flex: none; }
         #ntvGuide input::placeholder { color: #a29e91; opacity: 1; }
-        #ntvGuide .ntv-chip:hover, #ntvCrtPanel button:hover { border-color: #a29e91; }
+        #ntvGuide .ntv-chip:hover, .ntv-sheet button:hover { border-color: #a29e91; }
         #ntvGuide .ntv-chip[aria-pressed=true] { background: #ffb547; border-color: #ffb547; color: #1a1206; }
         #ntvGuide .ntv-found { color: #cfcabb; font-size: .9em; }
         #ntvGuide .ntv-close { position: absolute; top: 2.2em; right: 1.4em; display: grid; place-items: center; width: 2.75em; height: 2.75em; padding: 0;
@@ -78,24 +78,24 @@
         #ntvCrt.ntv-vignette.ntv-curvature::after { background: radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, .8) 100%); }
         #ntvCrt.ntv-animated::before { animation: ntv-roll .6s var(--ntv-steps) infinite; }
         @keyframes ntv-roll { to { transform: translateY(var(--ntv-gap)); } }
-        #ntvCrtPanel { position: fixed; right: 1.4em; bottom: 8em; z-index: 99999; width: 19em; max-width: calc(100vw - 2.8em); box-sizing: border-box;
+        .ntv-sheet { position: fixed; right: 1.4em; bottom: 8em; z-index: 99999; width: 19em; max-width: calc(100vw - 2.8em); box-sizing: border-box;
             display: flex; flex-direction: column; gap: .8em; padding: 1.1em; border: 1px solid #55534a; border-radius: .8em; color: #ece8dc; background: #171715;
             box-shadow: 0 12px 32px rgba(0, 0, 0, .5); cursor: default !important; }
-        #ntvCrtPanel header, #ntvCrtPanel .ntv-looks { display: flex; align-items: center; gap: .4em; }
-        #ntvCrtPanel header h2 { flex: 1; margin: 0; font-size: 1.15em; }
-        #ntvCrtPanel header button { display: grid; place-items: center; width: 2.5em; height: 2.5em; padding: 0; border-radius: 50%; }
-        #ntvCrtPanel .ntv-looks button { flex: 1; }
-        #ntvCrtPanel button[aria-pressed=true] { background: #ffb547; border-color: #ffb547; color: #1a1206; }
-        #ntvCrtPanel label { min-height: 1.8em; cursor: pointer !important; }
-        #ntvCrtPanel .ntv-range > span { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
-        #ntvCrtPanel label { display: flex; justify-content: space-between; align-items: center; gap: 1em; }
-        #ntvCrtPanel label.ntv-range { flex-direction: column; align-items: stretch; gap: .3em; }
-        #ntvCrtPanel button { padding: .5em 1em; border: 1px solid #55534a; border-radius: 2em; font: inherit; color: inherit; background: #2a2a25; cursor: pointer !important; }
-        #ntvCrtPanel input { accent-color: #ffb547; cursor: pointer !important; }
-        #ntvCrtPanel input[type=checkbox] { width: 1.2em; height: 1.2em; }
-        #ntvCrtPanel :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-        #ntvCrtPanel :disabled { opacity: .4; }
-        #ntvCrtPanel header h2 small { display: block; color: #cfcabb; font-size: .75em; font-weight: 400; overflow-wrap: anywhere; }
+        .ntv-sheet header, .ntv-sheet .ntv-looks { display: flex; align-items: center; gap: .4em; }
+        .ntv-sheet header h2 { flex: 1; margin: 0; font-size: 1.15em; }
+        .ntv-sheet header button { display: grid; place-items: center; width: 2.5em; height: 2.5em; padding: 0; border-radius: 50%; }
+        .ntv-sheet .ntv-looks button { flex: 1; }
+        .ntv-sheet button[aria-pressed=true] { background: #ffb547; border-color: #ffb547; color: #1a1206; }
+        .ntv-sheet label { min-height: 1.8em; cursor: pointer !important; }
+        .ntv-sheet .ntv-range > span { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+        .ntv-sheet label { display: flex; justify-content: space-between; align-items: center; gap: 1em; }
+        .ntv-sheet label.ntv-range { flex-direction: column; align-items: stretch; gap: .3em; }
+        .ntv-sheet button { padding: .5em 1em; border: 1px solid #55534a; border-radius: 2em; font: inherit; color: inherit; background: #2a2a25; cursor: pointer !important; }
+        .ntv-sheet input { accent-color: #ffb547; cursor: pointer !important; }
+        .ntv-sheet input[type=checkbox] { width: 1.2em; height: 1.2em; }
+        .ntv-sheet :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+        .ntv-sheet :disabled { opacity: .4; }
+        .ntv-sheet header h2 small { display: block; color: #cfcabb; font-size: .75em; font-weight: 400; overflow-wrap: anywhere; }
         #ntvDay { width: 26em; max-width: calc(100vw - 2em); box-sizing: border-box; padding: 1.2em; border: 1px solid #55534a; border-radius: .8em;
             color: #ece8dc; background: #171715; font-size: 1rem; }
         #ntvDay::backdrop { background: rgba(0, 0, 0, .6); }
@@ -112,6 +112,22 @@
         #ntvDay .ntv-choice small { margin-top: .2em; color: #cfcabb; font-size: .9em; line-height: 1.4; }
         #ntvDay p { margin: .9em 0 0; }
         #ntvDay p:empty { display: none; }
+        .ntv-sheet .ntv-key { display: flex; align-items: center; gap: .8em; width: 100%; padding: .6em .9em; border-radius: .6em; text-align: left; }
+        .ntv-sheet .ntv-key .material-icons { color: #ffb547; }
+        .ntv-sheet .ntv-key b, .ntv-sheet .ntv-key small, .ntv-sheet label small { display: block; }
+        .ntv-sheet .ntv-key small, .ntv-sheet label small, .ntv-sheet p { margin: .1em 0 0; color: #cfcabb; font-size: .85em; font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
+        .ntv-sheet .ntv-pair { display: flex; gap: .4em; }
+        #ntvLogo { position: absolute; object-fit: contain; object-position: right bottom; opacity: .55; transition: opacity .6s; pointer-events: none; }
+        #ntvZap { position: fixed; inset: 0; z-index: 99998; pointer-events: none; color: #ffb547; text-align: right; text-shadow: 0 0 .5em #000, 0 2px 3px #000; }
+        #ntvZap canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; background: #000; transition: opacity .3s; }
+        #ntvZap canvas.ntv-waiting { filter: brightness(.3); }
+        #ntvZap div { position: absolute; top: 5em; right: 2em; left: 2em; }
+        #ntvZap b { display: block; font: 700 4.5em/1 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+        #ntvZap span { display: block; margin-top: .3em; font-size: 1.4em; font-weight: 600; color: #ece8dc; }
+        #ntvNotice { position: fixed; left: 50%; bottom: 9em; transform: translateX(-50%); z-index: 99999; display: flex; align-items: center; gap: 1.2em; box-sizing: border-box;
+            max-width: calc(100vw - 2em); padding: .8em .9em .8em 1.4em; border: 1px solid #55534a; border-radius: .8em; color: #ece8dc; background: #171715; }
+        #ntvNotice button { flex: none; min-height: 2.75em; padding: 0 1.2em; border: 0; border-radius: 2em; font: inherit; font-weight: 600; color: #1a1206; background: #ffb547; cursor: pointer; }
+        #ntvNotice button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
         .btnNostalgiaCrt { font-weight: 700; font-size: 1em; letter-spacing: .05em; }
         .btnNostalgiaCrt[aria-pressed=true] { color: #ffb547; }
         @media (max-width: 45em) {
@@ -128,18 +144,18 @@
             #ntvGuide .ntv-name { width: 7em; gap: .4em; padding: .3em .5em; font-size: .85em; }
             #ntvGuide .ntv-name img { display: none; }
             #ntvGuide .ntv-program span { left: 6.5rem; }
-            #ntvCrtPanel { right: 1em; bottom: 1em; left: 1em; width: auto; max-width: none; gap: .4em; padding: .8em 1em; }
-            #ntvCrtPanel label { min-height: 2.5em; }
+            .ntv-sheet { right: 1em; bottom: 1em; left: 1em; width: auto; max-width: none; gap: .4em; padding: .8em 1em; }
+            .ntv-sheet label { min-height: 2.5em; }
         }
         @media (max-height: 32em) {
             #ntvGuide { max-height: 92vh; padding-top: 1em; background: rgba(16, 16, 14, .94); }
             #ntvGuide .ntv-info { height: 5em; }
             #ntvGuide .ntv-info p, #ntvGuide .ntv-info img { display: none; }
             #ntvGuide .ntv-close { top: .8em; }
-            #ntvCrtPanel { bottom: 1em; max-height: calc(100vh - 2em); overflow: auto; }
+            .ntv-sheet { bottom: 1em; max-height: calc(100vh - 2em); overflow: auto; }
         }
         @media (prefers-reduced-motion: reduce) {
-            #ntvGuide, #ntvCrtPanel, #ntvCrt.ntv-animated::before { animation: none; }
+            #ntvGuide, .ntv-sheet, #ntvCrt.ntv-animated::before { animation: none; }
         }`;
 
     let panel = null;
@@ -173,9 +189,12 @@
     // Clicks must not reach the player, where they pause.
     const shield = node => ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'wheel', 'touchstart', 'touchend']
         .forEach(name => node.addEventListener(name, event => event.stopPropagation(), { passive: true }));
-    const hour = value => new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    // Creating a formatter takes far longer than using it, and a day has thousands of hours to write.
+    const hourFormat = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' });
+    const shortFormat = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
+    const hour = value => hourFormat.format(new Date(value));
     // Without "a. m.", which does not fit in the blocks.
-    const shortHour = value => new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).formatToParts(new Date(value))
+    const shortHour = value => shortFormat.formatToParts(new Date(value))
         .filter(part => part.type !== 'dayPeriod').map(part => part.value).join('').trim();
     const find = selector => panel.querySelector(selector);
     const isExtra = program => program.Kind !== 'Episode';
@@ -220,17 +239,9 @@
         await ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl(`Sessions/${session.Id}/Playing`, { playCommand: 'PlayNow', itemIds: itemId }) });
     }
 
-    async function tune(channel) {
-        if (!channel.ItemId || channel.ItemId === playing) {
-            close();
-            return;
-        }
-        try {
-            await playChannel(channel.ItemId);
-            close();
-        } catch {
-            if (panel) describe(el('h2', {}, 'No se pudo cambiar de canal'), el('p', {}, 'Inténtalo otra vez, o elige el canal en TV en vivo.'));
-        }
+    function tune(channel) {
+        close();
+        if (channel.ItemId && channel.ItemId !== playing) zap(channel);
     }
 
     const describe = (...content) => find('.ntv-info').replaceChildren(el('div', { className: 'ntv-text' }, ...content));
@@ -444,6 +455,11 @@
         }
         if (!panel) {
             const plainKey = !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.closest?.('input, textarea, select');
+            if (plainKey && onZapKey(event)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                return;
+            }
             if (plainKey && event.key?.toLowerCase() === 'g' && document.querySelector('#videoOsdPage:not(.hide) .btnNostalgiaGuide')) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
@@ -590,13 +606,14 @@
 
     function toggleCrtPanel() {
         if (crtPanel) {
+            const wasRemote = crtPanel.classList.contains('ntv-remote');
             closeCrt();
-            return;
+            if (!wasRemote) return;
         }
         const toggle = (name, text) => el('label', {}, text, el('input', { type: 'checkbox', name, onchange: event => setCrt({ [name]: event.target.checked }) }));
         const range = (name, text, min, max) => el('label', { className: 'ntv-range' }, el('span', {}, text, el('span', {})),
             el('input', { type: 'range', name, min, max, oninput: event => setCrt({ [name]: event.target.valueAsNumber }) }));
-        crtPanel = el('section', { id: 'ntvCrtPanel', role: 'dialog', 'aria-label': 'Imagen CRT' },
+        crtPanel = el('section', { className: 'ntv-sheet', role: 'dialog', 'aria-label': 'Imagen CRT' },
             el('header', {}, el('h2', {}, 'Imagen CRT', el('small', {}, crtTitle ? `Solo en ${crtTitle.name}` : 'En todos los canales')),
                 el('button', { type: 'button', title: 'Cerrar (Esc)', 'aria-label': 'Cerrar', onclick: closeCrt }, icon('close'))),
             toggle('enabled', 'Efecto CRT'),
@@ -615,9 +632,10 @@
 
     function closeCrt() {
         if (!crtPanel) return;
+        const wasRemote = crtPanel.classList.contains('ntv-remote');
         crtPanel.remove();
         crtPanel = null;
-        document.querySelector('#videoOsdPage:not(.hide) .btnNostalgiaCrt')?.focus({ preventScroll: true });
+        document.querySelector(`#videoOsdPage:not(.hide) .${wasRemote ? 'btnNostalgiaRemote' : 'btnNostalgiaCrt'}`)?.focus({ preventScroll: true });
     }
 
     /** Up and down change control, so that remotes work; left and right are left to the sliders. */
@@ -627,16 +645,280 @@
             closeCrt();
         } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
             event.preventDefault();
-            // The looks are one row: up and down enter it and leave it.
-            const controls = [...crtPanel.querySelectorAll('input:enabled, header button, .ntv-looks button:first-child')];
-            const here = document.activeElement.closest('.ntv-looks')?.firstElementChild || document.activeElement;
+            // The looks are one row, and so are the two keys for the channel: up and down enter it and leave it.
+            const controls = [...crtPanel.querySelectorAll('input:enabled, header button, .ntv-looks button:first-child, .ntv-key:enabled:not(.ntv-pair .ntv-key + .ntv-key)')];
+            const here = document.activeElement.closest('.ntv-looks, .ntv-pair')?.firstElementChild || document.activeElement;
             const next = controls.indexOf(here) + (event.key === 'ArrowUp' ? -1 : 1);
             controls[Math.min(Math.max(next, 0), controls.length - 1)].focus();
-        } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && document.activeElement.closest('.ntv-looks')) {
+        } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && document.activeElement.closest('.ntv-looks, .ntv-pair')) {
             event.preventDefault();
             document.activeElement[event.key === 'ArrowLeft' ? 'previousElementSibling' : 'nextElementSibling']?.focus();
         }
         event.stopImmediatePropagation();
+    }
+
+    // The television: what each channel airs now, and what its remote does.
+    const LOGO_KEY = 'ntv.logo';
+    /** The picture arrives this much later than the clock says, because of what the player keeps ahead. */
+    const DELAY = 1500;
+    const STATIC = 450;
+    const REFRESH = 10 * MINUTE;
+    let lineup = [];
+    /** The channel being watched; null for anything else. */
+    let tuned = null;
+    let last = null;
+    let before = null;
+    let clock;
+    let checked = 0;
+    let sleepAt = null;
+    let notice = null;
+
+    const fetchProgrammes = () => fetchGuide(Date.now() - MINUTE, Date.now() + DAY / 2);
+    const wantsLogo = () => { try { return localStorage.getItem(LOGO_KEY) !== 'off'; } catch { return true; } };
+    const programNow = () => {
+        const time = Date.now() - DELAY;
+        return tuned?.Programs.find(program => program.start <= time && program.end > time) || tuned?.Programs[0];
+    };
+
+    function setTuned(channel, rows) {
+        tuned = channel || null;
+        clearInterval(clock);
+        if (!channel) {
+            cancelSleep();
+            drawLogo();
+            return;
+        }
+        lineup = rows.filter(row => row.ItemId);
+        checked = Date.now();
+        if (channel.Id !== last?.Id) [before, last] = [last, channel];
+        clock = setInterval(everySecond, 1000);
+        everySecond();
+    }
+
+    function everySecond() {
+        if (!document.querySelector('.videoPlayerContainer') && !zapTo) {
+            setTuned(null);
+            return;
+        }
+        drawLogo();
+        if (Date.now() - checked > REFRESH && !zapTo) {
+            // Somebody may have changed the schedule, and what is known of it runs out.
+            checked = Date.now();
+            fetchProgrammes().then(rows => {
+                const channel = rows.find(row => row.Id === tuned?.Id);
+                if (channel && !zapTo) setTuned(channel, rows);
+            }).catch(() => { /* Next time. */ });
+        }
+        if (!sleepAt) return;
+        const left = sleepAt - Date.now();
+        if (left <= 0) {
+            cancelSleep();
+            ownSession().then(session => ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl(`Sessions/${session.Id}/Playing/Stop`) })).catch(() => { /* It keeps playing. */ });
+        } else if (left <= MINUTE && !notice) {
+            const stay = el('button', { type: 'button', onclick: cancelSleep }, 'Seguir viendo');
+            notice = el('div', { id: 'ntvNotice', role: 'alert' }, el('span', {}, 'La TV se apaga al terminar este programa.'), stay);
+            shield(notice);
+            document.body.append(notice);
+            if (!panel && !crtPanel) stay.focus({ preventScroll: true });
+        }
+    }
+
+    function cancelSleep() {
+        sleepAt = null;
+        notice?.remove();
+        notice = null;
+    }
+
+    /** In a corner of the program itself, which may be narrower than the channel. Its announcements already have the logo. */
+    function drawLogo() {
+        const picture = document.querySelector('.videoPlayerContainer');
+        let logo = document.querySelector('#ntvLogo');
+        if (!picture || !tuned || tuned.LogoInVideo || !wantsLogo()) {
+            logo?.remove();
+            return;
+        }
+        if (logo?.channel !== tuned.Id || logo.parentElement !== picture) {
+            logo?.remove();
+            // What cannot be loaded stays hidden: removing it would ask for it again every second.
+            logo = el('img', {
+                id: 'ntvLogo', alt: '', channel: tuned.Id, onerror: event => { event.target.hidden = true; },
+                src: ApiClient.getUrl(`Items/${tuned.ItemId}/Images/Primary`, { maxHeight: 240 })
+            });
+            const crtLayer = picture.querySelector('#ntvCrt');
+            if (crtLayer) crtLayer.before(logo); else picture.append(logo);
+        }
+        const program = programNow();
+        const time = Date.now() - DELAY;
+        const ratio = program?.Ratio || 16 / 9;
+        const { clientWidth, clientHeight } = picture;
+        const frame = Math.min(clientHeight, clientWidth * 9 / 16);
+        const width = Math.min(frame * 16 / 9, frame * ratio);
+        const height = width / ratio;
+        Object.assign(logo.style, {
+            maxWidth: `${frame * .2}px`, height: `${frame * .1}px`,
+            right: `${(clientWidth - width) / 2 + frame * .05}px`, bottom: `${(clientHeight - height) / 2 + frame * .06}px`,
+            opacity: program?.CardSeconds && time >= program.end - program.CardSeconds * 1000 ? 0 : ''
+        });
+    }
+
+    let zapTo = null;
+    let leaving;
+    let zapTimer;
+    let snow;
+    let dialed = '';
+
+    /** The number in the corner and, while the channel changes, the snow. */
+    function showZap(number, text, withSnow) {
+        let screen = document.querySelector('#ntvZap');
+        if (!screen) {
+            screen = el('div', { id: 'ntvZap', role: 'status' }, el('div', {}, el('b', {}), el('span', {})));
+            document.body.append(screen);
+        }
+        screen.querySelector('b').textContent = number;
+        screen.querySelector('span').textContent = text;
+        if (withSnow && !screen.querySelector('canvas')) {
+            const canvas = el('canvas', { width: 160, height: 90 });
+            screen.prepend(canvas);
+            const context = canvas.getContext('2d');
+            const image = context.createImageData(canvas.width, canvas.height);
+            const pixels = new Uint32Array(image.data.buffer);
+            const fall = () => {
+                for (let index = 0; index < pixels.length; index++) {
+                    const gray = Math.random() * 200 | 0;
+                    pixels[index] = 0xff000000 | gray << 16 | gray << 8 | gray;
+                }
+                context.putImageData(image, 0, 0);
+            };
+            fall();
+            clearInterval(snow);
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches) snow = setInterval(fall, 60);
+        }
+    }
+
+    function hideSnow() {
+        clearInterval(snow);
+        document.querySelector('#ntvZap canvas')?.remove();
+    }
+
+    function endZap(delay) {
+        zapTo = null;
+        dialed = '';
+        clearTimeout(zapTimer);
+        zapTimer = setTimeout(() => {
+            hideSnow();
+            document.querySelector('#ntvZap')?.remove();
+        }, delay);
+    }
+
+    /** Waits a moment before tuning, so that pressing the key several times runs through the channels. */
+    function zap(channel) {
+        if (!channel) return;
+        dialed = '';
+        zapTo = channel;
+        clearTimeout(zapTimer);
+        const changes = channel.Id !== tuned?.Id;
+        showZap(channel.Number, channel.Name, changes);
+        if (!changes) {
+            hideSnow();
+            endZap(2000);
+            return;
+        }
+        const canvas = document.querySelector('#ntvZap canvas');
+        canvas.classList.remove('ntv-waiting');
+        zapTimer = setTimeout(async () => {
+            canvas.classList.add('ntv-waiting');
+            // The new video hides the snow; if it never comes, neither does the snow stay.
+            zapTimer = setTimeout(() => endZap(0), 20_000);
+            leaving = document.querySelector('.videoPlayerContainer video')?.currentSrc;
+            try { await playChannel(channel.ItemId); } catch {
+                if (zapTo !== channel) return;
+                hideSnow();
+                showZap(channel.Number, 'No se pudo cambiar de canal');
+                endZap(3000);
+            }
+        }, STATIC);
+    }
+
+    function zapBy(step) {
+        const here = lineup.findIndex(channel => channel.Id === (zapTo || tuned)?.Id);
+        zap(lineup[(here + step + lineup.length) % lineup.length]);
+    }
+
+    function dial(digit) {
+        dialed = (dialed + digit).slice(-4);
+        clearTimeout(zapTimer);
+        showZap(dialed, '');
+        const mayGoOn = lineup.some(channel => String(channel.Number).startsWith(dialed) && String(channel.Number) !== dialed);
+        if (mayGoOn) zapTimer = setTimeout(endDial, 1500);
+        else endDial();
+    }
+
+    function endDial() {
+        const channel = lineup.find(one => String(one.Number) === dialed);
+        if (channel) zap(channel);
+        else {
+            showZap(dialed, 'No hay ningún canal con ese número');
+            endZap(2000);
+        }
+    }
+
+    /** The keys of a remote, on one of these channels. A lone 0 goes back to the previous one. */
+    function onZapKey(event) {
+        if (!tuned || !lineup.length || !(zapTo || document.querySelector('#videoOsdPage:not(.hide)'))) return false;
+        if (event.key === 'PageUp' || event.key === 'ChannelUp') zapBy(1);
+        else if (event.key === 'PageDown' || event.key === 'ChannelDown') zapBy(-1);
+        else if (event.key === '0' && !dialed && !lineup.some(channel => channel.Number === 0)) zap(before);
+        else if (/^[0-9]$/.test(event.key)) dial(event.key);
+        else if (event.key === 'Enter' && dialed) endDial();
+        else return false;
+        return true;
+    }
+
+    /** The whole file, from the library: there it can be paused and skipped. */
+    async function playFromStart(program, status) {
+        try {
+            const session = await ownSession();
+            await ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl(`Sessions/${session.Id}/Playing`, { playCommand: 'PlayNow', itemIds: program.ItemId, startPositionTicks: 0 }) });
+            closeCrt();
+        } catch (error) {
+            status.textContent = error?.status === 403 ? 'Tu usuario no puede ver este programa fuera del canal.' : 'No se pudo abrir. Inténtalo otra vez.';
+        }
+    }
+
+    function toggleRemote() {
+        if (crtPanel) {
+            const wasRemote = crtPanel.classList.contains('ntv-remote');
+            closeCrt();
+            if (wasRemote) return;
+        }
+        if (!tuned) return;
+        const program = programNow();
+        const status = el('p', { role: 'status' });
+        const key = (name, title, text, onclick, disabled) => el('button', { type: 'button', className: 'ntv-key', onclick, disabled: Boolean(disabled) },
+            icon(name), el('span', {}, el('b', {}, title), text ? el('small', {}, text) : null));
+        const toggle = (title, text, checked, onToggle) => el('label', {}, el('span', {}, title, text ? el('small', {}, text) : null),
+            el('input', { type: 'checkbox', checked, onchange: event => onToggle(event.target.checked) }));
+        const change = step => () => { closeCrt(); zapBy(step); };
+        crtPanel = el('section', { className: 'ntv-sheet ntv-remote', role: 'dialog', 'aria-label': 'Control de TV' },
+            el('header', {}, el('h2', {}, 'Control de TV', el('small', {}, `${tuned.Number} · ${tuned.Name}`)),
+                el('button', { type: 'button', title: 'Cerrar (Esc)', 'aria-label': 'Cerrar', onclick: closeCrt }, icon('close'))),
+            el('div', { className: 'ntv-pair' },
+                key('keyboard_arrow_up', 'Canal +', '', change(1), lineup.length < 2), key('keyboard_arrow_down', 'Canal −', '', change(-1), lineup.length < 2)),
+            key('undo', 'Volver al canal anterior', before ? `${before.Number} · ${before.Name}` : 'Todavía no has cambiado de canal', () => { closeCrt(); zap(before); }, !before),
+            key('replay', 'Ver desde el inicio', program ? [program.Title, episodeText(program)].filter(Boolean).join(' · ') : '', () => playFromStart(program, status), !program),
+            toggle('Apagar al terminar este programa', program ? `A las ${hour(program.end)}` : '', Boolean(sleepAt), on => {
+                cancelSleep();
+                if (on) sleepAt = program.end;
+            }),
+            tuned.LogoInVideo ? null : toggle('Logo en la esquina', '', wantsLogo(), on => {
+                try { localStorage.setItem(LOGO_KEY, on ? 'on' : 'off'); } catch { /* Private mode: it stays as it was. */ }
+                drawLogo();
+            }),
+            el('p', {}, 'Con teclado: escribe el número del canal, cambia con Re Pág y Av Pág, o vuelve al anterior con 0.'),
+            status);
+        shield(crtPanel);
+        document.body.append(crtPanel);
+        crtPanel.querySelector('.ntv-key:enabled')?.focus();
     }
 
     const playerButton = (name, title, onclick, ...content) => el('button', {
@@ -656,13 +938,13 @@
                 const item = (await ownSession())?.NowPlayingItem;
                 if (item) {
                     // Films and episodes are no channel: the schedule is not even asked for.
-                    const now = Date.now();
-                    const rows = item.Type === 'TvChannel' ? await fetchGuide(now, now + MINUTE) : [];
+                    const rows = item.Type === 'TvChannel' ? await fetchProgrammes() : [];
                     const channel = rows.find(row => row.ItemId === item.Id);
                     const title = channel ? null : { id: item.SeriesId || item.Id, name: item.SeriesName || item.Name };
                     if (title?.id !== crtTitle?.id) closeCrt();
                     useCrtOf(title);
                     showStation(channel);
+                    setTuned(channel, rows);
                     const offer = (name, wanted, create) => {
                         const existing = page.querySelector(`.${name}`);
                         if (!wanted) existing?.remove();
@@ -670,6 +952,8 @@
                     };
                     offer('btnNostalgiaGuide', channel, () => playerButton('btnNostalgiaGuide', 'Horarios (G)', open,
                         el('span', { className: 'xlargePaperIconButton material-icons calendar_view_day', 'aria-hidden': 'true' })));
+                    offer('btnNostalgiaRemote', channel, () => playerButton('btnNostalgiaRemote', 'Control de TV', toggleRemote,
+                        el('span', { className: 'xlargePaperIconButton material-icons settings_remote', 'aria-hidden': 'true' })));
                     offer('btnNostalgiaCrt', !channel?.CrtInVideo, () => playerButton('btnNostalgiaCrt', 'Imagen CRT', toggleCrtPanel, 'CRT'));
                     if (channel?.CrtInVideo) document.querySelector('#ntvCrt')?.remove();
                     else drawCrt();
@@ -782,7 +1066,10 @@
         if (panel) close(); else closeCrt();
     }, true));
     // Also happens when the zoom changes or the window goes to another screen.
-    window.addEventListener('resize', () => { if (document.querySelector('#ntvCrt')) drawCrt(); });
+    window.addEventListener('resize', () => {
+        if (document.querySelector('#ntvCrt')) drawCrt();
+        drawLogo();
+    });
     // Not every page announces that it is hidden, but all announce that they are shown.
     ['viewhide', 'viewshow'].forEach(name => document.addEventListener(name, () => { close(); closeCrt(); closeDay(); showStation(null); }));
     document.addEventListener('viewshow', event => {
@@ -799,6 +1086,15 @@
             const page = document.querySelector('#videoOsdPage:not(.hide)');
             if (page) offerInPlayer(page);
         }, 3000);
+    }, true);
+    document.addEventListener('playing', event => {
+        // The video of the previous channel may still report something.
+        if (!zapTo || !event.target.closest?.('.videoPlayerContainer') || event.target.currentSrc === leaving) return;
+        // The server takes several seconds to know it.
+        setTuned(zapTo, lineup);
+        showStation(zapTo);
+        hideSnow();
+        endZap(2500);
     }, true);
     window.NostalgiaTV = { openGuide: open };
 })();

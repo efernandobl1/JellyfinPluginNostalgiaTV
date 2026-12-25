@@ -30,6 +30,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
             options.Filters.AddService<PlayerMenuFilter>();
             options.Filters.AddService<OnNowFilter>();
         });
+        serviceCollection.AddSingleton<LogoFiles>();
         serviceCollection.AddSingleton<ChannelStreamFactory>();
         serviceCollection.AddSingleton<ILiveTvService, NostalgiaLiveTvService>();
         serviceCollection.AddSingleton<IStartupFilter, WebClientExtension>();

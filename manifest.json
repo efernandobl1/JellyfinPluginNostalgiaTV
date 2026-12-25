@@ -8,6 +8,14 @@
         "category":  "LiveTV",
         "versions":  [
                          {
+                             "version":  "0.10.0.0",
+                             "changelog":  "Control de TV en la web: cambiar de canal con nieve y numero, volver al anterior, ver desde el inicio y apagar al terminar. Logo del canal en la esquina y A continuacion entre programas, tambien en Android TV. Detecta mas episodios dobles. Menos uso de CPU y guia mas rapida.",
+                             "targetAbi":  "10.11.0.0",
+                             "sourceUrl":  "https://github.com/efernandobl1/JellyfinPluginNostalgiaTV/releases/download/v0.10.0.0/nostalgiatv_0.10.0.0.zip",
+                             "checksum":  "bc924819e3b196a18f7332a7285a31bb",
+                             "timestamp":  "2026-12-25T17:43:51Z"
+                         },
+                         {
                              "version":  "0.9.0.0",
                              "changelog":  "Se ve el nombre y logo del canal en Transmitiendo ahora y en el reproductor web. 24 horas de una serie, en cola o como canal temporal. Lo visto en un canal cuenta como visto. CRT en cualquier serie o pelicula en la web. Titulos y numeros de episodios dobles.",
                              "targetAbi":  "10.11.0.0",

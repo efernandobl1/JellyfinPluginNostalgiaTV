@@ -32,6 +32,10 @@ internal sealed partial record EpisodeFileName(int Number, char? Part, IReadOnly
             TitlesIn(name[(marker.Index + marker.Length)..], seriesName));
     }
 
+    /// <summary>In "05 Horror En 2-d" Jellyfin may take the 2 for the episode.</summary>
+    public bool IsMisread(int number) => number != Number
+        && Titles.Any(title => Digits().Matches(title).Any(match => int.TryParse(match.Value, out var other) && other == number));
+
     /// <summary>The title the episode should have, given the current one. Asking again with the answer does not change it.</summary>
     public string Improve(string current, string fileName)
     {
@@ -83,8 +87,11 @@ internal sealed partial record EpisodeFileName(int Number, char? Part, IReadOnly
     [GeneratedRegex(@"(?<![\p{L}\d])\d{1,2}[xX](?<number>\d{1,3})(?<part>[a-dA-D])?(?![\p{L}\d])")]
     private static partial Regex Cross();
 
-    [GeneratedRegex(@"^\s*(?<number>\d{1,3})(?<part>[a-dA-D])?(?=[ ._-]|$)")]
+    [GeneratedRegex(@"^\s*(?<number>\d{1,3})(-\d{1,3}(?!\d))*(?<part>[a-dA-D])?(?=[ ._-]|$)")]
     private static partial Regex LeadingNumber();
+
+    [GeneratedRegex(@"\d+")]
+    private static partial Regex Digits();
 
     [GeneratedRegex(@"[ ._-](?<number>\d{1,3})(?<part>[a-dA-D])(?=[ ._-]|$)")]
     private static partial Regex NumberAndLetter();

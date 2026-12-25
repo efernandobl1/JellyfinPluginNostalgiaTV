@@ -20,7 +20,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.NostalgiaTV.Streaming;
 
 /// <summary>What is drawn in the picture of a channel. Viewers who need the same one share the encoder.</summary>
-internal sealed record PictureLook(CrtLook? Crt, bool Banner);
+internal sealed record PictureLook(CrtLook? Crt, bool Banner, bool Logo = false);
 
 public sealed class ChannelStreamFactory(
     ScheduleService schedules,
@@ -30,6 +30,7 @@ public sealed class ChannelStreamFactory(
     IServerApplicationHost applicationHost,
     IHttpContextAccessor httpContext,
     PlayerMenu menu,
+    LogoFiles logos,
     ILogger<ChannelStream> logger)
 {
     internal string FfmpegPath => mediaEncoder.EncoderPath;
@@ -37,7 +38,7 @@ public sealed class ChannelStreamFactory(
     internal ILogger Logger => logger;
 
     /// <summary>
-    /// The picture for the app that made the current request. The web client draws schedule and CRT by itself,
+    /// The picture for the app that made the current request. The web client draws schedule, logo and CRT by itself,
     /// so that each viewer can adjust them; other apps cannot be extended and get them inside the video.
     /// </summary>
     internal PictureLook LookForCurrentApp()
@@ -151,7 +152,7 @@ public sealed class ChannelStreamFactory(
         }
 
         var file = Path.Combine(ArtworkFolder(), string.Create(CultureInfo.InvariantCulture,
-            $"crt2-{output.Width}x{output.Height}-{(look.Curvature ? 1 : 0)}{(look.Vignette ? 1 : 0)}-{look.Intensity}-{look.Density}.pam"));
+            $"crt3-{output.Width}x{output.Height}-{(look.Curvature ? 1 : 0)}{(look.Vignette ? 1 : 0)}-{look.Intensity}-{look.Density}.pgm"));
         if (!File.Exists(file))
         {
             // Written apart first: another channel may be starting with the same mask.
@@ -170,15 +171,8 @@ public sealed class ChannelStreamFactory(
         {
             var programs = schedules.GetPrograms(channel, airTime, airTime.AddHours(12)).Take(4).Select(program =>
             {
-                var item = libraryManager.GetItemById(program.ItemId);
-                var episode = item as Episode;
-                var detail = program.Kind switch
-                {
-                    ProgramKind.Movie => "Película",
-                    ProgramKind.Special => $"Especial: {item?.Name}",
-                    _ => episode?.IndexNumber is null ? item?.Name : $"T{episode.ParentIndexNumber}E{episode.IndexNumber} {episode.Name}"
-                };
-                return new BannerProgram(program.StartUtc.ToLocalTime(), episode?.SeriesName ?? item?.Name ?? string.Empty, detail);
+                var (title, detail, _) = Describe(program);
+                return new BannerProgram(program.StartUtc.ToLocalTime(), title, detail);
             }).ToList();
             var file = BannerFile(streamId);
             File.WriteAllBytes(file, ScheduleBanner.Create(channel.Number, channel.Name, programs, output.Width, output.Height));
@@ -191,12 +185,90 @@ public sealed class ChannelStreamFactory(
         }
     }
 
-    /// <summary>Also sweeps the ones that could not be deleted in their day.</summary>
-    internal void ForgetBanner(string streamId)
+    /// <summary>The logo for the corner of the picture. Null if there is none, or it cannot be drawn.</summary>
+    internal async Task<string?> GetCornerLogoAsync(ChannelConfiguration channel, OutputSettings output, CancellationToken cancellationToken)
     {
-        var mine = BannerFile(streamId);
-        foreach (var file in Directory.GetFiles(ArtworkFolder(), "banner-*.png")
-            .Where(file => file == mine || File.GetLastWriteTimeUtc(file) < DateTime.UtcNow.AddDays(-2)))
+        try
+        {
+            if (await logos.GetAsync(Current(channel), cancellationToken).ConfigureAwait(false) is not { } logo)
+            {
+                return null;
+            }
+
+            // A file on the server may change without changing its name.
+            var version = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes($"{logo} {File.GetLastWriteTimeUtc(logo):O}")));
+            var file = Path.Combine(ArtworkFolder(), $"corner-{version}-{output.Height}.png");
+            if (!File.Exists(file))
+            {
+                if (ChannelArt.CreateCornerLogo(logo, output.Height) is not { } png)
+                {
+                    return null;
+                }
+
+                var draft = $"{file}.{Guid.NewGuid():N}";
+                await File.WriteAllBytesAsync(draft, png, cancellationToken).ConfigureAwait(false);
+                File.Move(draft, file, true);
+            }
+
+            return file;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            logger.LogWarning(error, "Could not draw the logo of channel {Channel}", channel.Name);
+            return null;
+        }
+    }
+
+    /// <summary>Draws the announcement of what starts at <paramref name="startUtc"/>. Null if it is not possible.</summary>
+    internal async Task<string?> GetCardAsync(ChannelConfiguration channel, DateTime startUtc, OutputSettings output, string streamId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var current = Current(channel);
+            var programs = schedules.GetPrograms(current, startUtc, startUtc.AddHours(12)).Take(3).Select(program =>
+            {
+                var (title, detail, picture) = Describe(program);
+                return new CardProgram(program.StartUtc.ToLocalTime(), title, detail, picture);
+            }).ToList();
+            if (programs.Count == 0)
+            {
+                return null;
+            }
+
+            var logo = await logos.GetAsync(current, cancellationToken).ConfigureAwait(false);
+            var file = CardFile(streamId);
+            await File.WriteAllBytesAsync(file, ChannelArt.CreateCard(current.Name, logo, programs, output.Width, output.Height), cancellationToken).ConfigureAwait(false);
+            return file;
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            logger.LogWarning(error, "Could not announce the next program of channel {Channel}", channel.Name);
+            return null;
+        }
+    }
+
+    private (string Title, string? Detail, string? Picture) Describe(ScheduledProgram program)
+    {
+        var item = libraryManager.GetItemById(program.ItemId);
+        var episode = item as Episode;
+        var detail = program.Kind switch
+        {
+            ProgramKind.Movie => "Película",
+            ProgramKind.Special => $"Especial: {item?.Name}",
+            _ => episode?.IndexNumber is null ? item?.Name : $"T{episode.ParentIndexNumber}E{episode.IndexNumber} {episode.Name}"
+        };
+        var owner = episode?.Series ?? item;
+        var picture = new[] { (owner, ImageType.Backdrop), (owner, ImageType.Thumb), (item, ImageType.Primary), (owner, ImageType.Primary) }
+            .Select(source => source.Item1?.GetImageInfo(source.Item2, 0)).FirstOrDefault(image => image is { IsLocalFile: true } && File.Exists(image.Path))?.Path;
+        return (episode?.SeriesName ?? item?.Name ?? string.Empty, detail, picture);
+    }
+
+    /// <summary>Also sweeps the ones that could not be deleted in their day.</summary>
+    internal void ForgetArtwork(string streamId)
+    {
+        string[] mine = [BannerFile(streamId), CardFile(streamId)];
+        foreach (var file in new[] { "banner-*.png", "card-*.png" }.SelectMany(pattern => Directory.GetFiles(ArtworkFolder(), pattern))
+            .Where(file => mine.Contains(file) || File.GetLastWriteTimeUtc(file) < DateTime.UtcNow.AddDays(-2)))
         {
             try
             {
@@ -210,6 +282,8 @@ public sealed class ChannelStreamFactory(
     }
 
     private string BannerFile(string streamId) => Path.Combine(ArtworkFolder(), $"banner-{streamId}.png");
+
+    private string CardFile(string streamId) => Path.Combine(ArtworkFolder(), $"card-{streamId}.png");
 
     private string ArtworkFolder() => Directory.CreateDirectory(Path.Combine(serverConfiguration.ApplicationPaths.CachePath, "nostalgiatv")).FullName;
 

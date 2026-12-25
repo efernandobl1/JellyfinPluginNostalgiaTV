@@ -37,6 +37,9 @@ public sealed class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Show what is on and what comes next when a program starts, also only in those apps.</summary>
     public bool BannerInApps { get; set; } = true;
+
+    /// <summary>Show the logo of the channel in a corner of the picture, also only in those apps.</summary>
+    public bool LogoInApps { get; set; } = true;
 }
 
 public class ChannelConfiguration
@@ -100,6 +103,9 @@ public class ChannelConfiguration
 
     /// <summary>Prefer Halloween programs in October and Christmas ones in December.</summary>
     public bool SeasonalPrograms { get; set; } = true;
+
+    /// <summary>Some seconds between two programs that tell what comes next.</summary>
+    public bool AnnounceNext { get; set; } = true;
 }
 
 /// <summary>

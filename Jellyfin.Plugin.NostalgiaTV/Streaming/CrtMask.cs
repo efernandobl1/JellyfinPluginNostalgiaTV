@@ -13,7 +13,7 @@ internal sealed record CrtLook(bool Curvature, bool Vignette, int Intensity, int
 }
 
 /// <summary>
-/// The look of a tube television as a black image of varying opacity, which ffmpeg lays over every frame.
+/// The look of a tube television as a gray image that tells ffmpeg how much to darken each point of every frame.
 /// Same shapes as the CSS in guide.js, so that a channel looks alike in the web client and everywhere else.
 /// </summary>
 internal static class CrtMask
@@ -22,18 +22,18 @@ internal static class CrtMask
     private const double ReferenceHeight = 720;
     private const int TelevisionHeight = 1080;
 
-    /// <summary>A PAM file: raw pixels after a short header, which ffmpeg reads without any library.</summary>
+    /// <summary>A PGM file: raw pixels after a short header, which ffmpeg reads without any library.</summary>
     public static byte[] Create(CrtLook look, int width, int height)
     {
         var header = Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture,
-            $"P7\nWIDTH {width}\nHEIGHT {height}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n"));
-        var file = new byte[header.Length + (width * height * 4)];
+            $"P5\n{width} {height}\n255\n"));
+        var file = new byte[header.Length + (width * height)];
         header.CopyTo(file, 0);
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)
             {
-                file[header.Length + (((y * width) + x) * 4) + 3] = (byte)Math.Round(Darkness(look, x, y, width, height) * 255);
+                file[header.Length + (y * width) + x] = (byte)Math.Round(Darkness(look, x, y, width, height) * 255);
             }
         }
 

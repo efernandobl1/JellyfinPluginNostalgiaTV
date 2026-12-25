@@ -17,6 +17,8 @@ internal static class ScheduleBanner
         return SKTypeface.FromStream(font);
     });
 
+    public static SKTypeface Font => Typeface.Value;
+
     /// <param name="programs">The one on air first.</param>
     /// <returns>A PNG as wide as the picture.</returns>
     public static byte[] Create(int channelNumber, string channelName, IReadOnlyList<BannerProgram> programs, int width, int height)
@@ -64,7 +66,8 @@ internal static class ScheduleBanner
         return png.ToArray();
     }
 
-    private static string Fit(string text, SKFont font, float width)
+    /// <summary>Shortens a text that does not fit.</summary>
+    public static string Fit(string text, SKFont font, float width)
     {
         if (font.MeasureText(text) <= width)
         {

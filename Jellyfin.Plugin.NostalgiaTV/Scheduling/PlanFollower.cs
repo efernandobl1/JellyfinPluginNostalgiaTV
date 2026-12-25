@@ -46,6 +46,8 @@ public sealed class PlanFollower
         }
 
         _pending.RemoveAt(0);
-        return _selector.Air(next.Item, startUtc, next.Cut && next.EndUtc > startUtc ? next.EndUtc : null);
+
+        // The plan may come from a channel without announcements: a week of them would delay it by an hour.
+        return _selector.Air(next.Item, startUtc, next.Cut && next.EndUtc > startUtc ? next.EndUtc : null, next.EndUtc);
     }
 }

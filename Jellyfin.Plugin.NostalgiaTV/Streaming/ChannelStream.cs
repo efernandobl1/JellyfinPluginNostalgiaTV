@@ -24,6 +24,9 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
     /// <summary>How long the test card airs before looking for the files again.</summary>
     private static readonly TimeSpan TestCardLength = TimeSpan.FromMinutes(1);
 
+    /// <summary>Read in one go: about a tenth of a second, so that a channel does not wake the processor for every few packets.</summary>
+    private const int BlockPackets = 350;
+
     /// <summary>Replacements that may fail in a row before the test card.</summary>
     private const int MaximumReplacements = 3;
 
@@ -95,7 +98,7 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
         EnableStreamSharing = false;
         await _closing.CancelAsync().ConfigureAwait(false);
         await _broadcast.ConfigureAwait(false);
-        _factory.ForgetBanner(UniqueId);
+        _factory.ForgetArtwork(UniqueId);
     }
 
     public Stream GetStream() => _buffer.OpenReader();
@@ -148,6 +151,12 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
                 continue;
             }
 
+            if (program.CardUtc - airTime < MinimumPiece)
+            {
+                await AnnounceAsync(program).ConfigureAwait(false);
+                continue;
+            }
+
             var input = _factory.GetInput(_channel, program, airTime - program.StartUtc);
             if (input is null)
             {
@@ -158,7 +167,7 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
                 }
             }
 
-            var end = input is null ? EndOfTestCard(program) : program.EndUtc;
+            var end = input is null ? EndOfTestCard(program) : program.CardUtc;
             var (outcome, reached) = await PlayAsync(input, airTime, end, epoch, token).ConfigureAwait(false);
             if (input is null)
             {
@@ -196,10 +205,28 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
             }
         }
 
+        async Task AnnounceAsync(ScheduledProgram program)
+        {
+            var card = await _factory.GetCardAsync(_channel, program.EndUtc, _output, UniqueId, token).ConfigureAwait(false);
+            var input = card is null ? null : new FileInput(card, TimeSpan.Zero, null, IsCard: true);
+            var (outcome, reached) = await PlayAsync(input, airTime, program.EndUtc, epoch, token).ConfigureAwait(false);
+            if (Failed(outcome, airTime, reached))
+            {
+                throw new InvalidOperationException("ffmpeg cannot produce video; see the previous log entries.");
+            }
+
+            airTime = outcome switch
+            {
+                Outcome.Finished => program.EndUtc,
+                Outcome.Lagging => DateTime.UtcNow,
+                _ => reached
+            };
+        }
+
         bool TryReplace(ScheduledProgram program) => replacements++ < MaximumReplacements && _factory.Replace(_channel, program, airTime);
 
         DateTime EndOfTestCard(ScheduledProgram program) =>
-            program.EndUtc - airTime > TestCardLength ? airTime + TestCardLength : program.EndUtc;
+            program.CardUtc - airTime > TestCardLength ? airTime + TestCardLength : program.CardUtc;
     }
 
     private static bool Failed(Outcome outcome, DateTime fromUtc, DateTime reached) =>
@@ -231,9 +258,11 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
     /// <summary>Airs one file (or a test card) and tells up to what moment it got.</summary>
     private async Task<(Outcome Outcome, DateTime Reached)> RunAsync(OutputSettings settings, FileInput? input, DateTime fromUtc, DateTime toUtc, DateTime epoch, CancellationToken token)
     {
+        var isCard = input?.IsCard == true;
         var artwork = new Artwork(
             _factory.GetMask(_look.Crt, settings),
-            _look.Banner ? _factory.GetBanner(_channel, fromUtc, settings, UniqueId) : null);
+            _look.Banner && !isCard ? _factory.GetBanner(_channel, fromUtc, settings, UniqueId) : null,
+            _look.Logo && !isCard ? await _factory.GetCornerLogoAsync(_channel, settings, token).ConfigureAwait(false) : null);
         using var process = new Process { StartInfo = new ProcessStartInfo(_factory.FfmpegPath)
         {
             UseShellExecute = false,
@@ -253,10 +282,10 @@ public sealed class ChannelStream : ILiveStream, IDirectStreamProvider
         try
         {
             var output = process.StandardOutput.BaseStream;
-            var block = new byte[TsPacketRewriter.PacketSize * 350];
+            var block = new byte[TsPacketRewriter.PacketSize * BlockPackets];
             while (true)
             {
-                var length = await output.ReadAtLeastAsync(block, TsPacketRewriter.PacketSize * 20, false, token).ConfigureAwait(false);
+                var length = await output.ReadAtLeastAsync(block, block.Length / 2, false, token).ConfigureAwait(false);
                 if (length == 0)
                 {
                     break;

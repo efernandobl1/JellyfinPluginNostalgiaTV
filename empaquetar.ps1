@@ -13,7 +13,7 @@ if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar.' }
 $version = $settings.Project.PropertyGroup.Version
 $targetAbi = $settings.Project.PropertyGroup.JellyfinVersion + '.0'
 $timestamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-$changelog = 'Se ve el nombre y logo del canal en Transmitiendo ahora y en el reproductor web. 24 horas de una serie, en cola o como canal temporal. Lo visto en un canal cuenta como visto. CRT en cualquier serie o pelicula en la web. Titulos y numeros de episodios dobles.'
+$changelog = 'Control de TV en la web: cambiar de canal con nieve y numero, volver al anterior, ver desde el inicio y apagar al terminar. Logo del canal en la esquina y A continuacion entre programas, tambien en Android TV. Detecta mas episodios dobles. Menos uso de CPU y guia mas rapida.'
 if (-not $BaseUrl) { $BaseUrl = "https://github.com/efernandobl1/JellyfinPluginNostalgiaTV/releases/download/v$version" }
 $plugin = [ordered]@{
     guid = '7c1f0f0e-6c0b-4d0a-9a5e-2b7f4e3d9c15'

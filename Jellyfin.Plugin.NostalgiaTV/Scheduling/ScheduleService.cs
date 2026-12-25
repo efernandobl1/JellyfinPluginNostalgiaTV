@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Jellyfin.Plugin.NostalgiaTV.Configuration;
 using Jellyfin.Plugin.NostalgiaTV.Sharing;
 using MediaBrowser.Common.Configuration;
@@ -12,6 +13,7 @@ namespace Jellyfin.Plugin.NostalgiaTV.Scheduling;
 public sealed class ScheduleService(ChannelCatalog library, IApplicationPaths paths, ILogger<ScheduleService> logger)
 {
     private static readonly TimeSpan MaximumHorizon = TimeSpan.FromDays(15);
+    private static readonly TimeSpan Card = TimeSpan.FromSeconds(8);
 
     private readonly Lock _lock = new();
     private readonly Dictionary<Guid, ChannelSchedule> _schedules = [];
@@ -99,7 +101,7 @@ public sealed class ScheduleService(ChannelCatalog library, IApplicationPaths pa
                 cycles.GetValueOrDefault(ProgramSelector.GroupOf(entry.Item.Kind, entry.Item.SeriesId), 1))));
             if (utc > program.StartUtc)
             {
-                schedule.Programs.Insert(index, program with { EndUtc = utc });
+                schedule.Programs.Insert(index, program with { EndUtc = utc, Card = TimeSpan.Zero });
             }
 
             Save(channel.Id, schedule);
@@ -133,7 +135,14 @@ public sealed class ScheduleService(ChannelCatalog library, IApplicationPaths pa
         var now = DateTime.UtcNow;
         var schedule = Load(channel.Id);
         var catalog = library.Load(channel);
-        var signature = Signature(channel, catalog);
+        var rules = RulesOf(channel);
+        if (schedule.Signed is not { } signed || signed.Catalog != catalog || signed.Rules != rules)
+        {
+            // The catalog is the same object while nothing changes, and signing thousands of episodes is most of the work of a request.
+            schedule.Signed = signed = (catalog, rules, Signature(rules, catalog));
+        }
+
+        var signature = signed.Signature;
         var changed = false;
 
         if (rebuild || signature != schedule.Signature)
@@ -153,7 +162,7 @@ public sealed class ScheduleService(ChannelCatalog library, IApplicationPaths pa
         }
         else if (cursor < until)
         {
-            var selector = new ProgramSelector(catalog, schedule.Programs, RulesOf(channel), TimeZoneInfo.Local, Random.Shared);
+            var selector = new ProgramSelector(catalog, schedule.Programs, rules, TimeZoneInfo.Local, Random.Shared);
             var planned = Planned(schedule, channel, catalog, now);
             var follower = new PlanFollower(selector, planned);
             if (cursor == now)
@@ -219,12 +228,13 @@ public sealed class ScheduleService(ChannelCatalog library, IApplicationPaths pa
         new Quota(channel.SpecialsPerDay, channel.SpecialsPerWeek, channel.SpecialsPerSeriesPerDay, channel.SpecialsRestDays),
         new Quota(channel.MoviesPerDay, channel.MoviesPerWeek, channel.MoviesPerSeriesPerDay, channel.MoviesRestDays),
         channel.NoRepeatHours,
-        channel.SeasonalPrograms);
+        channel.SeasonalPrograms,
+        channel.AnnounceNext ? Card : TimeSpan.Zero);
 
-    private static string Signature(ChannelConfiguration channel, List<CatalogItem> catalog)
+    private static string Signature(SelectorRules rules, List<CatalogItem> catalog)
     {
         // The prefix changes with the way of mixing, so that an update also applies to what was already scheduled.
-        var text = new StringBuilder("by series|").Append(RulesOf(channel));
+        var text = new StringBuilder("by series|").Append(rules);
         foreach (var item in catalog)
         {
             text.Append('|').Append(item.Id).Append(':').Append(item.Kind).Append(':').Append(item.Duration.Ticks).Append(':').Append(item.Holiday);
@@ -268,6 +278,10 @@ public sealed class ScheduleService(ChannelCatalog library, IApplicationPaths pa
         public string Signature { get; set; } = string.Empty;
 
         public SharedSchedule? Plan { get; set; }
+
+        /// <summary>What the last signature was made from. Not stored.</summary>
+        [JsonIgnore]
+        public (List<CatalogItem> Catalog, SelectorRules Rules, string Signature)? Signed { get; set; }
 
         /// <summary>In air order.</summary>
         public List<ScheduledProgram> Programs { get; set; } = [];

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.NostalgiaTV.Streaming;
 
 /// <summary>What one device wants drawn in the video. Keeps the CRT settings while it is off.</summary>
-internal sealed record DeviceLook(bool Crt, bool Curvature, bool Vignette, int Intensity, int Density, bool Banner)
+internal sealed record DeviceLook(bool Crt, bool Curvature, bool Vignette, int Intensity, int Density, bool Banner, bool Logo = true)
 {
     public static DeviceLook From(PluginConfiguration settings) => new(
         settings.CrtInApps,
@@ -16,9 +16,10 @@ internal sealed record DeviceLook(bool Crt, bool Curvature, bool Vignette, int I
         settings.CrtVignette,
         Math.Clamp(settings.CrtIntensity, 0, 100),
         Math.Clamp(settings.CrtDensity, 1, CrtLook.MaxDensity),
-        settings.BannerInApps);
+        settings.BannerInApps,
+        settings.LogoInApps);
 
-    public PictureLook ToPicture() => new(Crt ? new CrtLook(Curvature, Vignette, Intensity, Density) : null, Banner);
+    public PictureLook ToPicture() => new(Crt ? new CrtLook(Curvature, Vignette, Intensity, Density) : null, Banner, Logo);
 }
 
 /// <param name="Apply">Null goes back to the settings of the plugin.</param>
@@ -48,7 +49,8 @@ public sealed class PlayerMenu(IApplicationPaths paths, ILogger<PlayerMenu> logg
         List<MenuOption> options =
         [
             new(look.Crt ? "CRT: apagar" : "CRT: encender", now => now with { Crt = !now.Crt }),
-            new(look.Banner ? "Horarios: quitar franja" : "Horarios: mostrar franja", now => now with { Banner = !now.Banner })
+            new(look.Banner ? "Horarios: quitar franja" : "Horarios: mostrar franja", now => now with { Banner = !now.Banner }),
+            new(look.Logo ? "Logo: quitar de la esquina" : "Logo: mostrar en la esquina", now => now with { Logo = !now.Logo })
         ];
         if (look.Crt)
         {

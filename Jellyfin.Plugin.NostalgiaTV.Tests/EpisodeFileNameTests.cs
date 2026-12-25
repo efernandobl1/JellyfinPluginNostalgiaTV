@@ -18,6 +18,8 @@ public class EpisodeFileNameTests
     [InlineData("01 El Gran Problema - El Video Juego", 1, "El Gran Problema|El Video Juego")]
     [InlineData("04 Tim, El Invisible - Esa Vieja Magia", 4, "Tim, El Invisible|Esa Vieja Magia")]
     [InlineData("11 El Dia De Las Bromas - Déja-vu", 11, "El Dia De Las Bromas|Déja-vu")]
+    [InlineData("07-08-09 ¡Abra Catástrofe!", 7, "¡Abra Catástrofe!")]
+    [InlineData("04 Blonda Se Divierte - 5 Dias De F.l.a.r.g", 4, "Blonda Se Divierte|5 Dias De F.l.a.r.g")]
     [InlineData("07 Navidad Todos Los Días", 7, "Navidad Todos Los Días")]
     [InlineData("The Simpsons (1989) - S01E01 - Especial de Navidad (1)", 1, "Especial de Navidad (1)")]
     [InlineData("Serie - S02E03 - Los Simpson - Piloto - Parte 2 [Latino] 1080p", 3, "Piloto - Parte 2")]
@@ -97,9 +99,103 @@ public class EpisodeFileNameTests
 
         Assert.Equal([(1, 3), (4, 5), (6, 7), (8, 9), (10, 11)], Align(names, catalog)!);
         Assert.Equal([(4, 5), (10, 11)], Align([names[1], names[4]], catalog)!); // Known titles do not need the other files.
-        Assert.Null(Align([names[0], names[2], names[4]], catalog)); // The unknown one could be in either of two places.
+        Assert.Equal([(1, 3), (12, 12), (10, 11)], Align([names[0], names[2], names[4]], catalog)!); // The unknown one could be in either of two places.
+        Assert.Null(Align([names[0], names[2], "S01E04 Otro _ Mas"], catalog)); // Too many unknown ones.
         Assert.Equal([(4, 4), (5, 5)], Align(["2A Bubblestand", "2B Ripped Pants"], catalog)!);
     }
+
+    [Fact]
+    public void Files_in_another_order_and_with_typos_find_their_place()
+    {
+        // The fifth season of The Fairly OddParents, as it circulates in Latin America and as TMDB has it.
+        IReadOnlyList<IReadOnlyList<string>> catalog =
+        [
+            ["Nega-Timmy", "Nega-Timmy"],
+            ["Amor a primera altura", "Love at First Height"],
+            ["No mientas, Cosmo", "Truth or Cosmoquences"],
+            ["El escuadrón de las algas marinas", "Beach Bummed"],
+            ["¡Postres y nada más!", "Just Desserts"],
+            ["Tutú, una magia no tan negra", "You Doo!"],
+            ["Gatoman vs. Barbilla Roja", "Catman Meets The Crimson Chin"],
+            ["Norm está de vuelta", "Back To Norm"],
+            ["El mago enmascarado", "The Masked Magician"],
+            ["El gran golpe", "The Big Bash"],
+            ["Blonda se divierte", "Blondas Have More Fun"],
+            ["Cinco días de F.L.A.R.G.", "Five Days Of Flarg"],
+            ["Vuelve a ser niño, hombre", "Go Young, West Man"],
+            ["¡El deseo de cumpleaños!", "Birthday Wish"],
+            ["La casa de horror de Timmy en 2-D", "Timmy's 2-D House of Horror"],
+            ["Una vida deseosa", "It's A Wishful Life"],
+            ["Escape de la isla de los deseos deshechos", "Escape From Unwish Island"],
+            ["El plan de las glándulas", "The Grand Plan"],
+            ["Alguien molesta en el castillo", "Hassle in the Castle"],
+            ["Remy Cajallena vuelve A las andadas", "Remy Rides Again"],
+            ["Basura parlanchina", "Talkin' Trash"],
+            ["Timmy TV", "Timmy TV"],
+            ["Día de Mudanzas", "Mooooving Day"],
+            ["Secreto de Familia", "Big Wanda"],
+            ["Mi Hermano Mayor", "Oh, Brother"],
+            ["¿Qué Diferencia Hay?", "What's the Difference?"],
+            ["Un Ataque de Inteligencia", "Smart Attack"],
+            ["La Academia del Ocio", "Operation FUN"],
+            ["En el Mar la Vida Es Mas Sabrosa", "Something's Fishy"],
+            ["Presto Cambio", "Presto Change-O"],
+            ["Los Viejos Buenos Tiempos", "The Good Ol' Days"],
+            ["Futuro Perdido", "Future Lost"],
+            ["Timmy el Bárbaro", "Timmy The Barbarian"],
+            ["Más Vale Malo Conocido", "No Substitute for Crazy"]
+        ];
+        (string Name, int First, int Last)[] files =
+        [
+            ("01 Nega-timmy - Amor A Primera Altura", 1, 2),
+            ("02 Tutu, Una Magia No Tan Negra - Postres Y Nada Mas", 5, 6),
+            ("03 Vuelve a Ser Niño, Hombre - Deseo De Cumpleaños", 13, 14),
+            ("04 Blonda Se Divierte - 5 Dias De F.l.a.r.g", 11, 12),
+            ("05 La Casa Del Horror De Timmy En 2-d - Una Vida Deseosa", 15, 16),
+            ("06 Escape De La Isla De Los Deseos Desechos - El Plan De Las Glándulas", 17, 18),
+            ("07 Norm Esta De Vuelta - Dientes Para Dos", 8, 8), // The second story is in another season.
+            ("08 Alguien Molesta En El Castillo - Remy Cajallena Vuelve A Las Andadas", 19, 20),
+            ("09 Basura Parlanchina - Timmy TV", 21, 22),
+            ("10 El Mago Enmascarado - El Gran Golpe", 9, 10),
+            ("11 Crash Nebula", 35, 35),
+            ("12 Dia De Muuudanzas - Secreto De Familia", 23, 24),
+            ("13 Mi Hermano Mayor - ¿Qué Diferencia Hay", 25, 26),
+            ("14 Un Ataque De Inteligencia - La Academia Del Ocio", 27, 28),
+            ("15 En El Mar, La Vida Es Mas Sabrosa - Presto Cambio", 29, 30),
+            ("16 Los Viejos Buenos Tiempos - Futuro Perdido", 31, 32),
+            ("17 La Hora Del Poder De Jimmy y Timmy 2 - Cuando Los Genios Chocan", 36, 36),
+            ("18 Timmy El Bárbaro - Mas Vale Malo Conocido", 33, 34),
+            ("19-20 Idolo Mágico", 37, 37),
+            ("21 La Hora Del Poder De Jimmy y Timmy 3 - Creadores De Monstruos", 38, 38)
+        ];
+
+        Assert.Equal(files.Select(file => (file.First, file.Last)), Align([.. files.Select(file => file.Name)], catalog)!);
+    }
+
+    [Fact]
+    public void A_gap_tells_nothing_when_the_files_have_another_order()
+    {
+        IReadOnlyList<IReadOnlyList<string>> catalog = [["Cara de bebe"], ["Mister Bien"], ["Un calamar"], ["Reparadores"], ["Dientes para dos"]];
+
+        Assert.Equal([(3, 4), (1, 2), (6, 6)], Align(["01 Un calamar - Reparadores", "02 Cara de bebe - Mister Bien", "03-04 El Musical"], catalog)!);
+        Assert.Equal([(1, 2), (3, 4), (5, 5)], Align(["01 Cara de bebe - Mister Bien", "02 Un calamar - Reparadores", "03 Dentadura"], catalog)!);
+    }
+
+    [Fact]
+    public void Parts_are_never_taken_for_a_typo()
+    {
+        IReadOnlyList<IReadOnlyList<string>> catalog = [["El gran problema 1"], ["El gran problema 2"], ["Sirenoman y el Chico II"], ["Otra cosa"], ["Y otra mas"]];
+
+        Assert.Null(Align(["01 El gran problema 3 - Nada", "02 Sirenoman y el Chico III - Nada"], catalog));
+        Assert.Equal([(1, 1), (2, 2), (4, 5)], Align(["1A El gran problemma 1", "1B El gran problemma 2", "02 Otra cosa - Y otra mas"], catalog)!);
+    }
+
+    [Theory]
+    [InlineData("05 La Casa Del Horror De Timmy En 2-d", 2, true)]
+    [InlineData("05 La Casa Del Horror De Timmy En 2-d", 5, false)]
+    [InlineData("05 La Casa Del Horror De Timmy En 2-d", 15, false)]
+    public void A_number_inside_the_title_is_not_the_episode(string name, int number, bool expected) =>
+        Assert.Equal(expected, EpisodeFileName.Parse(name)!.IsMisread(number));
 
     [Fact]
     public void Without_any_known_title_the_whole_season_has_to_fit()

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Jellyfin.Plugin.NostalgiaTV.Scheduling;
 
 public enum ProgramKind
@@ -10,14 +12,21 @@ public enum ProgramKind
 /// <summary>Something a channel may air. A movie of no series uses its own id as <paramref name="SeriesId"/>.</summary>
 public sealed record CatalogItem(Guid Id, Guid SeriesId, ProgramKind Kind, TimeSpan Duration, Holiday Holiday = Holiday.None);
 
-public sealed record ScheduledProgram(Guid ItemId, Guid SeriesId, ProgramKind Kind, DateTime StartUtc, DateTime EndUtc, int Cycle);
+/// <param name="Card">The last part of the slot, which announces the next program instead of airing this one.</param>
+public sealed record ScheduledProgram(Guid ItemId, Guid SeriesId, ProgramKind Kind, DateTime StartUtc, DateTime EndUtc, int Cycle, TimeSpan Card = default)
+{
+    /// <summary>When the file itself ends.</summary>
+    [JsonIgnore]
+    public DateTime CardUtc => EndUtc - Card;
+}
 
 /// <summary>How often specials, or movies, may interrupt the regular episodes.</summary>
 /// <param name="PerWeek">Monday to Sunday; 0 means no weekly limit.</param>
 /// <param name="RestDays">Before the same one airs again.</param>
 public sealed record Quota(int PerDay, int PerWeek = 0, int PerSeriesPerDay = int.MaxValue, int RestDays = 0);
 
-public sealed record SelectorRules(Quota Specials, Quota Movies, int NoRepeatHours = 0, bool Seasonal = false);
+/// <param name="Card">How long the announcement between two programs lasts.</param>
+public sealed record SelectorRules(Quota Specials, Quota Movies, int NoRepeatHours = 0, bool Seasonal = false, TimeSpan Card = default);
 
 /// <summary>
 /// Picks what airs next. Every series has the same chance, whatever its number of episodes, and its own shuffle
@@ -84,10 +93,19 @@ public sealed class ProgramSelector
     }
 
     /// <summary>Airs an item chosen by somebody else; it counts as played like any other.</summary>
-    public ScheduledProgram Air(CatalogItem item, DateTime startUtc, DateTime? cutUtc = null)
+    /// <param name="cutUtc">When it must have ended, even if the file is longer.</param>
+    /// <param name="cardUntilUtc">The announcement is left out if it would go beyond this moment.</param>
+    public ScheduledProgram Air(CatalogItem item, DateTime startUtc, DateTime? cutUtc = null, DateTime? cardUntilUtc = null)
     {
-        var kind = item.Kind;
-        var program = new ScheduledProgram(item.Id, item.SeriesId, kind, startUtc, cutUtc is { } cut && cut < startUtc + item.Duration ? cut : startUtc + item.Duration, _cycles.GetValueOrDefault(GroupOf(item))?.Number ?? 1);
+        var end = startUtc + item.Duration;
+        if (cutUtc < end)
+        {
+            end = cutUtc.Value;
+        }
+
+        var limit = cutUtc ?? cardUntilUtc;
+        var card = limit is null || end + _rules.Card <= limit ? _rules.Card : TimeSpan.Zero;
+        var program = new ScheduledProgram(item.Id, item.SeriesId, item.Kind, startUtc, end + card, _cycles.GetValueOrDefault(GroupOf(item))?.Number ?? 1, card);
         Remember(program);
         return program;
     }

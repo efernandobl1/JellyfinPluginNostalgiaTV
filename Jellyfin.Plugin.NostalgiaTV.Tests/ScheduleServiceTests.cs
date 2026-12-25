@@ -100,7 +100,7 @@ public sealed class ScheduleServiceTests : IDisposable
 
         var after = service.GetPrograms(_channel, _now, _now.AddDays(1));
         Assert.Equal(before.Take(3), after.Take(3));
-        Assert.Equal(broken with { EndUtc = middle }, after[3]);
+        Assert.Equal(broken with { EndUtc = middle, Card = TimeSpan.Zero }, after[3]);
         Assert.Equal(before.Skip(4), after.Where(program => program.StartUtc >= broken.EndUtc));
         Assert.All(after.Zip(after.Skip(1)), pair => Assert.Equal(pair.First.EndUtc, pair.Second.StartUtc));
         Assert.NotEqual(broken.ItemId, service.GetProgramAt(_channel, middle)!.ItemId);

@@ -99,8 +99,12 @@ dobles** (en Ajustes generales, apagado de fábrica) se leen del nombre del arch
 - También numera los archivos como `01 Título` en carpetas `Temporada 1` o `S01`, que Jellyfin deja sin número, y vuelve a buscar
   sus datos.
 - Las bases en línea suelen numerar cada historia: el segundo archivo de Bob Esponja no es el episodio 2, sino el 4 y el 5. El
-  plugin compara los títulos de la temporada, en tu idioma y en inglés, y corrige número, títulos, descripción e imagen. Si no
-  puede ubicar todos los archivos de la temporada sin dudas, deja los números como están, y descripción e imagen pueden no coincidir.
+  plugin compara los títulos de la temporada, en tu idioma y en inglés, y corrige número, títulos, descripción e imagen. No importa
+  que tus archivos sigan otro orden (`02 Tutu… - Postres…` es el 5 y el 6), ni alguna errata.
+- Un archivo que la base no tiene en esa temporada, como una película o un episodio de otra, va después del último: con su título,
+  y sin la descripción de otro. Si no reconoce al menos la mitad de la temporada, deja los números como están.
+- Entiende `07-08-09 ¡Abra Catástrofe!`, y no confunde el 2 de `05 La Casa Del Horror En 2-d` con el episodio.
+- Para revisar una serie que ya estaba en la biblioteca, usa **Actualizar metadatos → Buscar metadatos faltantes** en su menú.
 - Un archivo con varias historias sigue siendo un solo episodio: Jellyfin no puede dividirlo sin cortar el video.
 
 ## Horarios sobre el video
@@ -109,6 +113,29 @@ Mientras ves un canal en la web, el botón de horarios (o la tecla `G`) muestra 
 video, que sigue reproduciéndose. Permite buscar en el día (Enter salta a la siguiente coincidencia), resaltar especiales
 y películas, y cambiar de canal con un clic en lo que está al aire. Se cierra con Esc, con `G` o tocando el video.
 También funciona con flechas, para controles remotos.
+
+## Control de TV
+
+El botón **Control de TV** del reproductor web, y el teclado, cambian de canal como un televisor: un instante de nieve y el número
+en la esquina.
+
+| Tecla | Qué hace |
+| --- | --- |
+| Re Pág y Av Pág | Canal siguiente y anterior |
+| Los números | Va a ese canal. Enter evita la espera |
+| `0` | Vuelve al canal que veías antes |
+
+El panel también permite:
+
+- **Ver desde el inicio:** abre completo, desde tu biblioteca, el episodio que está al aire.
+- **Apagar al terminar este programa:** avisa un minuto antes, y se puede cancelar.
+- **Logo en la esquina:** lo quita o lo pone, en ese navegador.
+
+## Logo y "A continuación…"
+
+El logo del canal queda semitransparente en una esquina, dentro del cuadro del programa aunque sea 4:3. Entre programas, ocho
+segundos anuncian lo que sigue, con el logo, el color del canal y la imagen de la serie. Es tiempo propio de la programación: no
+tapa ni corta nada. Se apaga por canal, en Mezcla. Las dos cosas también salen en Android TV y las demás apps.
 
 ## Imagen CRT
 
@@ -123,13 +150,14 @@ con CRT en Android TV, crea su canal de 24 horas.
 ## Android TV, móvil y otras apps
 
 La web recibe el video limpio y cada persona maneja los horarios y el CRT desde el reproductor. Las apps con interfaz
-propia no admiten botones de un plugin, así que reciben ambas cosas dibujadas en el video:
+propia no admiten botones de un plugin, así que reciben todo dibujado en el video:
 
 - **Horarios:** al sintonizar y al empezar cada programa, una franja muestra unos segundos qué hay ahora y qué sigue.
 - **Imagen CRT:** las mismas líneas, curvatura y bordes oscuros, sin la animación.
+- **Logo del canal:** en la esquina, semitransparente.
 
 **Para cambiarlos sin salir del canal**, abre el menú de subtítulos del reproductor (botón **CC**): ahí están encender o
-apagar el CRT, cuatro intensidades, la separación de las líneas, la curvatura, los bordes y la franja de horarios. El canal se
+apagar el CRT, cuatro intensidades, la separación de las líneas, la curvatura, los bordes, el logo y la franja de horarios. El canal se
 corta un momento y vuelve con el cambio. Cada dispositivo recuerda lo suyo; "Restablecer" vuelve a los valores iniciales,
 que se eligen en **Ajustes generales**, en la página del plugin. A 480p solo hay dos separaciones, las que se ven parejas
 en un televisor. La opción "Ninguno" del menú no cambia nada.

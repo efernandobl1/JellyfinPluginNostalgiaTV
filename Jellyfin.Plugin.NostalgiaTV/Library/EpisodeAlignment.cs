@@ -13,7 +13,10 @@ internal static class EpisodeAlignment
 {
     /// <param name="files">The files of a season, whichever are there.</param>
     /// <param name="catalog">Known titles of each episode, from the first one on, in any language.</param>
-    /// <returns>One range per file, or null if the season cannot be placed completely: half of it would be worse than nothing.</returns>
+    /// <returns>
+    /// One range per file, or null if the titles do not tell enough. Files that belong somewhere else, like a special
+    /// among the episodes, go after the last one: there they do not get the data of another episode.
+    /// </returns>
     public static EpisodeRange[]? Align(IReadOnlyList<EpisodeFileName> files, IReadOnlyList<IReadOnlyList<string>> catalog)
     {
         if (!files.Any(file => file.Part is not null || file.Titles.Count > 1))
@@ -21,55 +24,103 @@ internal static class EpisodeAlignment
             return null;
         }
 
-        var numbers = NumbersByTitle(catalog);
-        var ranges = files.Select(file => RangeOf(file, numbers, catalog)).ToArray();
-        var order = Enumerable.Range(0, files.Count).OrderBy(index => files[index].Number).ThenBy(index => files[index].Part).ToArray();
-        for (var from = 0; from < order.Length; from++)
+        var titles = new CatalogTitles(catalog);
+        var ranges = files.Select(file => RangeOf(file, titles, catalog)).ToArray();
+        Settle(ranges, files, titles);
+        if (Overlaps(ranges))
         {
-            if (ranges[order[from]] is not null)
-            {
-                continue;
-            }
-
-            // Files without a known title take the place between their neighbors, if they fill it exactly.
-            var to = from;
-            while (to < order.Length && ranges[order[to]] is null)
-            {
-                to++;
-            }
-
-            var next = from == 0 ? 1 : ranges[order[from - 1]]!.Value.Last + 1;
-            var end = to == order.Length ? catalog.Count : ranges[order[to]]!.Value.First - 1;
-            if (order[from..to].Sum(index => LengthOf(files[index])) != end - next + 1)
-            {
-                return null;
-            }
-
-            foreach (var index in order[from..to])
-            {
-                ranges[index] = new EpisodeRange(next, next += LengthOf(files[index]) - 1);
-                next++;
-            }
+            return null;
         }
 
-        var placed = ranges.Select(range => range!.Value).ToArray();
-        var sorted = placed.OrderBy(range => range.First).ToArray();
-        return sorted.Zip(sorted.Skip(1)).Any(pair => pair.Second.First <= pair.First.Last) ? null : placed;
+        var byTitle = ranges.Count(range => range is not null);
+        var countsStories = ranges.Any(range => range?.Last > range?.First);
+        FillGaps(ranges, files, catalog.Count);
+        var order = InOrder(files).Where(index => ranges[index] is null).ToArray();
+        if (order.Length > 0 && (!countsStories || byTitle * 2 < files.Count))
+        {
+            return null;
+        }
+
+        for (var position = 0; position < order.Length; position++)
+        {
+            var number = catalog.Count + position + 1;
+            ranges[order[position]] = new EpisodeRange(number, number);
+        }
+
+        return ranges.Select(range => range!.Value).ToArray();
     }
 
     public static string[] StoriesIn(string title) => title.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static int LengthOf(EpisodeFileName file) => file.Part is null ? Math.Max(1, file.Titles.Count) : 1;
 
-    /// <summary>Titles that several episodes share do not tell anything.</summary>
-    private static Dictionary<string, int> NumbersByTitle(IReadOnlyList<IReadOnlyList<string>> catalog) =>
-        catalog.SelectMany((titles, index) => titles.SelectMany(StoriesIn).Select(LibraryMatcher.Normalize).Distinct().Select(title => (Title: title, Number: index + 1)))
-            .Where(entry => entry.Title.Length > 0).GroupBy(entry => entry.Title).Where(group => group.Count() == 1)
-            .ToDictionary(group => group.Key, group => group.First().Number);
+    private static IEnumerable<int> InOrder(IReadOnlyList<EpisodeFileName> files) =>
+        Enumerable.Range(0, files.Count).OrderBy(index => files[index].Number).ThenBy(index => files[index].Part);
 
-    private static EpisodeRange? RangeOf(EpisodeFileName file, Dictionary<string, int> numbers, IReadOnlyList<IReadOnlyList<string>> catalog)
+    private static bool Overlaps(EpisodeRange?[] ranges)
     {
-        var found = file.Titles.Select((title, position) => (Position: position, Number: numbers.GetValueOrDefault(LibraryMatcher.Normalize(title))))
+        var sorted = ranges.OfType<EpisodeRange>().OrderBy(range => range.First).ToArray();
+        return sorted.Zip(sorted.Skip(1)).Any(pair => pair.Second.First <= pair.First.Last);
+    }
+
+    /// <summary>A file may join stories that are apart online: if another file has the place next to it, only the title found counts.</summary>
+    private static void Settle(EpisodeRange?[] ranges, IReadOnlyList<EpisodeFileName> files, CatalogTitles titles)
+    {
+        var original = ranges.ToArray();
+        for (var index = 0; index < ranges.Length; index++)
+        {
+            if (original[index] is { } range
+                && files[index].Titles.Select(titles.NumberOf).OfType<int>().Distinct().ToArray() is [var only] && range.Last > range.First
+                && original.Where((other, position) => position != index && other?.First <= range.Last && other?.Last >= range.First).Any())
+            {
+                ranges[index] = new EpisodeRange(only, only);
+            }
+        }
+    }
+
+    /// <summary>Files without a known title take the place between their neighbors, if they fill it exactly.</summary>
+    private static void FillGaps(EpisodeRange?[] ranges, IReadOnlyList<EpisodeFileName> files, int count)
+    {
+        var order = InOrder(files).ToArray();
+        var known = order.Select(index => ranges[index]?.First).OfType<int>().ToArray();
+        if (!known.SequenceEqual(known.Order()))
+        {
+            return; // In another order than online, neighbors do not tell anything.
+        }
+
+        for (var from = 0; from < order.Length; from++)
+        {
+            var to = from;
+            while (to < order.Length && ranges[order[to]] is null)
+            {
+                to++;
+            }
+
+            if (to == from)
+            {
+                continue;
+            }
+
+            var next = from == 0 ? 1 : ranges[order[from - 1]]!.Value.Last + 1;
+            var end = to == order.Length ? count : ranges[order[to]]!.Value.First - 1;
+            var isFree = !ranges.Any(range => range?.First <= end && range?.Last >= next);
+            if (isFree && order[from..to].Sum(index => LengthOf(files[index])) == end - next + 1)
+            {
+                foreach (var index in order[from..to])
+                {
+                    var last = next + LengthOf(files[index]) - 1;
+                    ranges[index] = new EpisodeRange(next, last);
+                    next = last + 1;
+                }
+            }
+
+            from = to;
+        }
+    }
+
+    private static EpisodeRange? RangeOf(EpisodeFileName file, CatalogTitles titles, IReadOnlyList<IReadOnlyList<string>> catalog)
+    {
+        var found = file.Titles.Select((title, position) => (Position: position, Number: titles.NumberOf(title) ?? 0))
             .Where(entry => entry.Number > 0).ToList();
         if (found.Count == 0)
         {
@@ -94,5 +145,52 @@ internal static class EpisodeAlignment
         }
 
         return last - first + 1 == file.Titles.Count ? new EpisodeRange(first, last) : null;
+    }
+
+    /// <summary>Finds an episode by its title, allowing for the typos of file names. Titles that several episodes share do not tell anything.</summary>
+    private sealed class CatalogTitles(IReadOnlyList<IReadOnlyList<string>> catalog)
+    {
+        private const int ShortestWithTypos = 8;
+        private const int LettersPerTypo = 8;
+
+        private readonly Dictionary<string, int> _numbers = catalog
+            .SelectMany((titles, index) => titles.SelectMany(StoriesIn).Select(LibraryMatcher.Normalize).Distinct().Select(title => (Title: title, Number: index + 1)))
+            .Where(entry => entry.Title.Length > 0).GroupBy(entry => entry.Title).Where(group => group.Count() == 1)
+            .ToDictionary(group => group.Key, group => group.First().Number);
+
+        public int? NumberOf(string title)
+        {
+            var key = LibraryMatcher.Normalize(title);
+            if (_numbers.TryGetValue(key, out var number))
+            {
+                return number;
+            }
+
+            var similar = key.Length < ShortestWithTypos ? [] : _numbers
+                .Where(entry => Ordinal(entry.Key) == Ordinal(key) && Distance(entry.Key, key) <= key.Length / LettersPerTypo)
+                .Select(entry => entry.Value).Distinct().ToArray();
+            return similar is [var only] ? only : null;
+        }
+
+        /// <summary>"Part 1" and "Part 2", or "II" and "III", are never a typo.</summary>
+        private static string Ordinal(string key) => string.Concat(key.Where(char.IsDigit)) + key[key.TrimEnd('I').Length..];
+
+        private static int Distance(string first, string second)
+        {
+            var row = Enumerable.Range(0, second.Length + 1).ToArray();
+            for (var i = 1; i <= first.Length; i++)
+            {
+                var diagonal = row[0];
+                row[0] = i;
+                for (var j = 1; j <= second.Length; j++)
+                {
+                    var above = row[j];
+                    row[j] = Math.Min(Math.Min(above, row[j - 1]) + 1, diagonal + (first[i - 1] == second[j - 1] ? 0 : 1));
+                    diagonal = above;
+                }
+            }
+
+            return row[^1];
+        }
     }
 }
