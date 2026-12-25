@@ -48,6 +48,11 @@ public sealed class ChannelCatalog
         return items;
     }
 
+    /// <summary>Regular episodes only: neither specials nor movies.</summary>
+    public static SeriesSource OnlyEpisodesOf(BaseItem series) => new() { ItemId = series.Id, Name = series.Name, IncludeMovies = false };
+
+    public List<CatalogItem> EpisodesOf(Series series) => Read(new ChannelConfiguration { Series = [OnlyEpisodesOf(series)] });
+
     private List<CatalogItem> Read(ChannelConfiguration channel)
     {
         var items = new List<CatalogItem>();
@@ -60,7 +65,7 @@ public sealed class ChannelCatalog
                 continue;
             }
 
-            foreach (var episode in EpisodesOf(series).Where(IsPlayable))
+            foreach (var episode in FilesOf(series).Where(IsPlayable))
             {
                 // Episodes whose season is unknown count as regular ones.
                 var special = episode.ParentIndexNumber == 0;
@@ -104,7 +109,7 @@ public sealed class ChannelCatalog
                 continue;
             }
 
-            foreach (var episode in EpisodesOf(series))
+            foreach (var episode in FilesOf(series))
             {
                 if (playable.TryGetValue(episode.Id, out var item))
                 {
@@ -134,7 +139,7 @@ public sealed class ChannelCatalog
     private static CatalogItem Describe(BaseItem item, Guid seriesId, ProgramKind kind) =>
         new(item.Id, seriesId, kind, TimeSpan.FromTicks(item.RunTimeTicks!.Value), Holidays.Of([item.Name, item.OriginalTitle, .. item.Tags]));
 
-    private IReadOnlyList<BaseItem> EpisodesOf(BaseItem series) => _libraryManager.GetItemList(new InternalItemsQuery
+    private IReadOnlyList<BaseItem> FilesOf(BaseItem series) => _libraryManager.GetItemList(new InternalItemsQuery
     {
         AncestorIds = [series.Id],
         IncludeItemTypes = [BaseItemKind.Episode],

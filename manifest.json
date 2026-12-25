@@ -8,6 +8,14 @@
         "category":  "LiveTV",
         "versions":  [
                          {
+                             "version":  "0.9.0.0",
+                             "changelog":  "Se ve el nombre y logo del canal en Transmitiendo ahora y en el reproductor web. 24 horas de una serie, en cola o como canal temporal. Lo visto en un canal cuenta como visto. CRT en cualquier serie o pelicula en la web. Titulos y numeros de episodios dobles.",
+                             "targetAbi":  "10.11.0.0",
+                             "sourceUrl":  "https://github.com/efernandobl1/JellyfinPluginNostalgiaTV/releases/download/v0.9.0.0/nostalgiatv_0.9.0.0.zip",
+                             "checksum":  "091a6f0f362080a04c959c51caf7a402",
+                             "timestamp":  "2026-12-25T01:30:42Z"
+                         },
+                         {
                              "version":  "0.8.0.0",
                              "changelog":  "Si falta un video o esta danado, el canal pone otro programa sin mover la guia. Guia mucho mas rapida. Lista de series plegable y con filtro, duplicar canales y actualizarlos desde GitHub. CRT con lineas mas juntas por defecto.",
                              "targetAbi":  "10.11.0.0",

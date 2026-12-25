@@ -13,7 +13,7 @@ if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar.' }
 $version = $settings.Project.PropertyGroup.Version
 $targetAbi = $settings.Project.PropertyGroup.JellyfinVersion + '.0'
 $timestamp = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-$changelog = 'Si falta un video o esta danado, el canal pone otro programa sin mover la guia. Guia mucho mas rapida. Lista de series plegable y con filtro, duplicar canales y actualizarlos desde GitHub. CRT con lineas mas juntas por defecto.'
+$changelog = 'Se ve el nombre y logo del canal en Transmitiendo ahora y en el reproductor web. 24 horas de una serie, en cola o como canal temporal. Lo visto en un canal cuenta como visto. CRT en cualquier serie o pelicula en la web. Titulos y numeros de episodios dobles.'
 if (-not $BaseUrl) { $BaseUrl = "https://github.com/efernandobl1/JellyfinPluginNostalgiaTV/releases/download/v$version" }
 $plugin = [ordered]@{
     guid = '7c1f0f0e-6c0b-4d0a-9a5e-2b7f4e3d9c15'

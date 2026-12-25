@@ -113,6 +113,9 @@ public sealed class NostalgiaLiveTvService(ScheduleService schedules, ChannelStr
 
     internal static string ChannelKey(Guid id) => id.ToString("N");
 
+    internal static bool IsOurs(LiveTvChannel item) =>
+        Plugin.Instance.Configuration.Channels.Any(channel => ChannelKey(channel.Id) == item.ExternalId);
+
     /// <summary>The channel as Jellyfin lists it; null until the guide has been refreshed.</summary>
     internal static LiveTvChannel? FindItem(ILibraryManager libraryManager, Guid channelId) =>
         FindItems(libraryManager)[ChannelKey(channelId)].FirstOrDefault();

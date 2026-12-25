@@ -16,6 +16,12 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// <summary>Encode with the hardware selected in the server's playback settings.</summary>
     public bool UseHardwareEncoding { get; set; } = true;
 
+    /// <summary>What a user watches on a channel counts as played in the library.</summary>
+    public bool MarkWatched { get; set; } = true;
+
+    /// <summary>Correct, in the whole library, the episodes whose file name tells several titles or a part. Off, because it edits metadata.</summary>
+    public bool ReadEpisodeTitles { get; set; }
+
     /// <summary>Draw the CRT look in the picture for apps other than the web client, which draws its own.</summary>
     public bool CrtInApps { get; set; } = true;
 
@@ -43,6 +49,10 @@ public class ChannelConfiguration
     public int Number { get; set; }
 
     public bool Enabled { get; set; } = true;
+
+    /// <summary>When a temporary channel disappears; null for all the others.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? ExpiresUtc { get; set; }
 
     /// <summary>URL, path on the server or image embedded as a data URI.</summary>
     public string Logo { get; set; } = string.Empty;

@@ -90,6 +90,16 @@
                     <div class="fieldDescription checkboxFieldDescription">Usa la elegida en Reproducción. Si falla, el canal sigue por software.</div>
                 </div>
 
+                <h2>Biblioteca</h2>
+                <div class="ntv-checks">
+                    <label><input type="checkbox" data-ref="watched"><span>Marcar como visto lo que cada persona ve en los canales</span></label>
+                </div>
+                <div class="fieldDescription">Cuenta al ver el 80 % del episodio o la película. "A continuación" sigue desde el último visto, también si salió en un canal.</div>
+                <div class="ntv-checks">
+                    <label><input type="checkbox" data-ref="titles"><span>Completar los episodios dobles según el nombre del archivo</span></label>
+                </div>
+                <div class="fieldDescription">Para archivos con varias historias ("S01E02 Burbujas - Pantalones rotos") o una por archivo ("1A" y "1B"). Corrige título, orden y número en todas tus bibliotecas la próxima vez que se escaneen. Respeta los títulos bloqueados y los que ya nombran todas las historias.</div>
+
                 <h2>Android TV, móvil y otras apps</h2>
                 <div class="fieldDescription">Estas apps no admiten botones de un plugin, así que el efecto y los horarios van dibujados en el video. Estos son los valores iniciales: cada dispositivo puede cambiarlos desde el menú de subtítulos (CC) del reproductor. En la web se manejan con sus propios botones.</div>
                 <div class="ntv-checks">
@@ -129,7 +139,7 @@
             const page = document.querySelector('#NostalgiaTVPage');
             const pluginId = '7c1f0f0e-6c0b-4d0a-9a5e-2b7f4e3d9c15';
             const ref = name => page.querySelector('[data-ref="' + name + '"]');
-            const switches = { banner: 'BannerInApps', crt: 'CrtInApps', curvature: 'CrtCurvature', vignette: 'CrtVignette' };
+            const switches = { watched: 'MarkWatched', titles: 'ReadEpisodeTitles', banner: 'BannerInApps', crt: 'CrtInApps', curvature: 'CrtCurvature', vignette: 'CrtVignette' };
             let config;
             let current = null;
             let saved = new Set();
@@ -224,6 +234,7 @@
 
             function duplicate(channel) {
                 const copy = { ...JSON.parse(JSON.stringify(channel)), Id: newId(), Name: channel.Name + ' (copia)', Number: freeNumber(channel.Number) };
+                delete copy.ExpiresUtc;
                 config.Channels.push(copy);
                 show(copy);
                 ref('editor').querySelector('input').select();
@@ -242,7 +253,7 @@
                 ref('tabs').replaceChildren(
                     ...inOrder().map(channel => {
                         const selected = !general && !importing && channel === current;
-                        const tab = button(channel.Number + ' · ' + channel.Name + (channel.Enabled ? '' : ' (inactivo)'), () => show(channel),
+                        const tab = button(channel.Number + ' · ' + channel.Name + (channel.ExpiresUtc ? ' (24 h)' : '') + (channel.Enabled ? '' : ' (inactivo)'), () => show(channel),
                             (selected ? 'ntv-current' : '') + (channel.Enabled ? '' : ' ntv-off'));
                         tab.setAttribute('aria-pressed', String(selected));
                         return tab;
@@ -289,6 +300,14 @@
                 }, () => { missing.textContent = 'No se pudo comprobar la biblioteca.'; });
                 explain();
                 ref('editor').replaceChildren(
+                    ...(channel.ExpiresUtc ? [
+                        el('p', {}, 'Canal temporal, creado desde la página de una serie. Desaparece el '
+                            + new Date(channel.ExpiresUtc).toLocaleString('es', { weekday: 'long', hour: '2-digit', minute: '2-digit' }) + '.'),
+                        el('div', { class: 'ntv-buttons' }, button('Conservar este canal', () => {
+                            delete channel.ExpiresUtc;
+                            channel.History = '';
+                            render();
+                        }))] : []),
                     missing,
                     section('Canal', () => '',
                         el('div', { class: 'ntv-row' },

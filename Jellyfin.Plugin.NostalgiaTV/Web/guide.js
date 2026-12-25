@@ -1,4 +1,5 @@
-// What these channels add to the player: the schedule, drawn while the channel keeps playing behind it, and the CRT look.
+// What the plugin adds to the web client: the schedule, drawn while the channel keeps playing behind it, the CRT look for any
+// video, and 24 hours of a series from its page.
 (() => {
     'use strict';
 
@@ -11,6 +12,11 @@
         #ntvGuide { position: fixed; inset: auto 0 0 0; max-height: 64vh; z-index: 99999; display: flex; flex-direction: column; gap: .7em;
             padding: 2.4em 1.4em 1.2em; box-sizing: border-box; color: #ece8dc; background: linear-gradient(transparent, rgba(16, 16, 14, .94) 3em);
             font-size: 1rem; cursor: default !important; accent-color: #ffb547; }
+        #ntvStation { display: flex; align-items: center; gap: .6em; flex: none; margin: 0 .8em 0 .5em; font-weight: 600; }
+        #ntvStation img { max-width: 5em; max-height: 2.2em; object-fit: contain; }
+        #ntvStation + .pageTitle { opacity: .8; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        @media (max-width: 40em) { #ntvStation { margin-right: .5em; } #ntvStation img + span { display: none; } }
+        .cardImageContainer[style*="tag=ntv"] { background-size: contain !important; }
         #ntvGuide, #ntvCrtPanel { animation: ntv-in .22s cubic-bezier(.2, .8, .2, 1); }
         @keyframes ntv-in { from { opacity: 0; transform: translateY(1.2em); } }
         #ntvGuide .material-icons, #ntvCrtPanel .material-icons { font-size: 1.4em; line-height: 1; }
@@ -89,6 +95,23 @@
         #ntvCrtPanel input[type=checkbox] { width: 1.2em; height: 1.2em; }
         #ntvCrtPanel :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
         #ntvCrtPanel :disabled { opacity: .4; }
+        #ntvCrtPanel header h2 small { display: block; color: #cfcabb; font-size: .75em; font-weight: 400; overflow-wrap: anywhere; }
+        #ntvDay { width: 26em; max-width: calc(100vw - 2em); box-sizing: border-box; padding: 1.2em; border: 1px solid #55534a; border-radius: .8em;
+            color: #ece8dc; background: #171715; font-size: 1rem; }
+        #ntvDay::backdrop { background: rgba(0, 0, 0, .6); }
+        #ntvDay header { display: flex; align-items: center; gap: .6em; }
+        #ntvDay h2 { flex: 1; margin: 0; font-size: 1.25em; line-height: 1.3; }
+        #ntvDay button { border: 1px solid #55534a; font: inherit; color: inherit; background: #2a2a25; cursor: pointer; }
+        #ntvDay button:hover { border-color: #a29e91; }
+        #ntvDay button:disabled { opacity: .5; cursor: default; }
+        #ntvDay :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+        #ntvDay header button { display: grid; place-items: center; flex: none; width: 2.75em; height: 2.75em; padding: 0; border-radius: 50%; }
+        #ntvDay .ntv-choice { display: flex; align-items: center; gap: 1em; width: 100%; margin-top: .8em; padding: .9em 1em; border-radius: .6em; text-align: left; }
+        #ntvDay .ntv-choice .material-icons { color: #ffb547; font-size: 1.8em; }
+        #ntvDay .ntv-choice b, #ntvDay .ntv-choice small { display: block; }
+        #ntvDay .ntv-choice small { margin-top: .2em; color: #cfcabb; font-size: .9em; line-height: 1.4; }
+        #ntvDay p { margin: .9em 0 0; }
+        #ntvDay p:empty { display: none; }
         .btnNostalgiaCrt { font-weight: 700; font-size: 1em; letter-spacing: .05em; }
         .btnNostalgiaCrt[aria-pressed=true] { color: #ffb547; }
         @media (max-width: 45em) {
@@ -192,14 +215,18 @@
         return sessions.find(session => session.NowPlayingItem) || sessions[0];
     }
 
+    async function playChannel(itemId) {
+        const session = await ownSession();
+        await ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl(`Sessions/${session.Id}/Playing`, { playCommand: 'PlayNow', itemIds: itemId }) });
+    }
+
     async function tune(channel) {
         if (!channel.ItemId || channel.ItemId === playing) {
             close();
             return;
         }
         try {
-            const session = await ownSession();
-            await ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl(`Sessions/${session.Id}/Playing`, { playCommand: 'PlayNow', itemIds: channel.ItemId }) });
+            await playChannel(channel.ItemId);
             close();
         } catch {
             if (panel) describe(el('h2', {}, 'No se pudo cambiar de canal'), el('p', {}, 'Inténtalo otra vez, o elige el canal en TV en vivo.'));
@@ -266,12 +293,13 @@
         return block;
     }
 
+    const logoOf = channel => channel.ItemId
+        ? el('img', { alt: '', onerror: event => event.target.remove(), src: ApiClient.getUrl(`Items/${channel.ItemId}/Images/Primary`, { maxHeight: 80 }) })
+        : null;
+
     function channelName(channel) {
-        const logo = channel.ItemId
-            ? el('img', { alt: '', onerror: event => event.target.remove(), src: ApiClient.getUrl(`Items/${channel.ItemId}/Images/Primary`, { maxHeight: 80 }) })
-            : null;
         return el('button', { type: 'button', className: 'ntv-name' + (channel.ItemId === playing ? ' ntv-watching' : ''), title: 'Ver este canal', onfocus: () => showChannel(channel), onmouseenter: () => showChannel(channel), onclick: () => tune(channel) },
-            el('b', {}, String(channel.Number)), logo, el('span', {}, channel.Name));
+            el('b', {}, String(channel.Number)), logoOf(channel), el('span', {}, channel.Name));
     }
 
     function draw() {
@@ -406,6 +434,10 @@
 
     // Runs before the player's own shortcuts: while the schedule is open, keys belong to it.
     function onKey(event) {
+        if (day24) {
+            onDayKey(event);
+            return;
+        }
         if (crtPanel) {
             onCrtKey(event);
             return;
@@ -473,8 +505,10 @@
         opener?.focus?.({ preventScroll: true });
     }
 
-    // The look of old tube televisions. Each browser remembers its own.
+    // The look of old tube televisions. Each browser remembers its own: one for all the channels, and one for each series or
+    // movie, which starts turned off.
     const CRT_KEY = 'ntv.crt';
+    const CRT_TITLES_KEY = 'ntv.crt.titles';
     // Farther apart they no longer look like the lines of a tube.
     const MAX_DENSITY = 5;
     const CRT_DEFAULTS = { enabled: true, curvature: true, vignette: true, animated: false, intensity: 20, density: 1 };
@@ -485,18 +519,36 @@
     };
     const crt = { ...CRT_DEFAULTS };
     let crtPanel = null;
-    try {
-        const stored = JSON.parse(localStorage.getItem(CRT_KEY)) || {};
-        Object.keys(crt).forEach(key => { if (typeof stored[key] === typeof crt[key]) crt[key] = stored[key]; });
+    /** The series or movie being watched; null on a channel. */
+    let crtTitle = null;
+
+    function stored(key) {
+        try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
+    }
+
+    function useCrtOf(title) {
+        crtTitle = title;
+        const own = title ? stored(CRT_TITLES_KEY)[title.id] : null;
+        Object.assign(crt, CRT_DEFAULTS);
+        [stored(CRT_KEY), title ? { enabled: false } : {}, own || {}].forEach(look =>
+            Object.keys(crt).forEach(key => { if (typeof look[key] === typeof crt[key]) crt[key] = look[key]; }));
         crt.density = Math.min(crt.density, MAX_DENSITY);
-    } catch { /* Nothing usable was stored. */ }
+    }
 
     function drawCrt() {
         const picture = document.querySelector('.videoPlayerContainer');
         document.querySelector('#ntvCrt')?.remove();
-        document.querySelector('.btnNostalgiaCrt')?.setAttribute('aria-pressed', String(crt.enabled));
+        // Jellyfin keeps earlier pages of the player around, hidden.
+        document.querySelectorAll('.btnNostalgiaCrt').forEach(button => button.setAttribute('aria-pressed', String(crt.enabled)));
         if (!picture || !crt.enabled) return;
         const layer = el('div', { id: 'ntvCrt', 'aria-hidden': 'true' });
+        // Over the picture and not over its black bars. Channels are always 16:9; the files of old series often are not.
+        const video = picture.querySelector('video');
+        if (video && ['cover', 'fill'].includes(getComputedStyle(video).objectFit)) Object.assign(layer.style, { width: '100%', height: '100%', aspectRatio: 'auto' });
+        else if (video?.videoWidth) {
+            const ratio = video.videoWidth / video.videoHeight;
+            Object.assign(layer.style, { width: `min(100%, ${ratio * 100}vh)`, aspectRatio: String(ratio) });
+        }
         ['curvature', 'vignette', 'animated'].forEach(key => layer.classList.toggle(`ntv-${key}`, crt[key]));
         layer.style.setProperty('--ntv-dark', crt.intensity / 100);
         picture.append(layer);
@@ -514,7 +566,8 @@
 
     function setCrt(changes) {
         Object.assign(crt, changes);
-        try { localStorage.setItem(CRT_KEY, JSON.stringify(crt)); } catch { /* Private mode: only for this visit. */ }
+        const [key, value] = crtTitle ? [CRT_TITLES_KEY, { ...stored(CRT_TITLES_KEY), [crtTitle.id]: crt }] : [CRT_KEY, crt];
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Private mode: only for this visit. */ }
         syncCrtPanel();
         drawCrt();
     }
@@ -544,7 +597,7 @@
         const range = (name, text, min, max) => el('label', { className: 'ntv-range' }, el('span', {}, text, el('span', {})),
             el('input', { type: 'range', name, min, max, oninput: event => setCrt({ [name]: event.target.valueAsNumber }) }));
         crtPanel = el('section', { id: 'ntvCrtPanel', role: 'dialog', 'aria-label': 'Imagen CRT' },
-            el('header', {}, el('h2', {}, 'Imagen CRT'),
+            el('header', {}, el('h2', {}, 'Imagen CRT', el('small', {}, crtTitle ? `Solo en ${crtTitle.name}` : 'En todos los canales')),
                 el('button', { type: 'button', title: 'Cerrar (Esc)', 'aria-label': 'Cerrar', onclick: closeCrt }, icon('close'))),
             toggle('enabled', 'Efecto CRT'),
             el('div', { className: 'ntv-looks', role: 'group', 'aria-label': 'Estilos' },
@@ -564,7 +617,7 @@
         if (!crtPanel) return;
         crtPanel.remove();
         crtPanel = null;
-        document.querySelector('.btnNostalgiaCrt')?.focus({ preventScroll: true });
+        document.querySelector('#videoOsdPage:not(.hide) .btnNostalgiaCrt')?.focus({ preventScroll: true });
     }
 
     /** Up and down change control, so that remotes work; left and right are left to the sliders. */
@@ -586,33 +639,40 @@
         event.stopImmediatePropagation();
     }
 
-    /** Adds the buttons and the CRT look to the player, only while it shows one of these channels. */
+    const playerButton = (name, title, onclick, ...content) => el('button', {
+        type: 'button', className: `${name} autoSize paper-icon-button-light`, title, 'aria-label': title, onclick
+    }, ...content);
+
+    /** Next to the title of the player, which only names the program. */
+    function showStation(channel) {
+        document.querySelector('#ntvStation')?.remove();
+        if (channel) document.querySelector('.skinHeader .pageTitle')?.before(el('div', { id: 'ntvStation' }, logoOf(channel), el('span', {}, channel.Name)));
+    }
+
+    /** Adds the CRT look to the player and, while it shows one of these channels, the schedule. */
     async function offerInPlayer(page) {
         for (let attempt = 0; attempt < 15 && page.isConnected && !page.classList.contains('hide'); attempt++) {
             try {
                 const item = (await ownSession())?.NowPlayingItem;
                 if (item) {
-                    const existing = page.querySelector('.btnNostalgiaGuide');
                     // Films and episodes are no channel: the schedule is not even asked for.
                     const now = Date.now();
                     const rows = item.Type === 'TvChannel' ? await fetchGuide(now, now + MINUTE) : [];
                     const channel = rows.find(row => row.ItemId === item.Id);
-                    if (!channel) {
-                        existing?.remove();
-                        page.querySelector('.btnNostalgiaCrt')?.remove();
-                        document.querySelector('#ntvCrt')?.remove();
-                        return;
-                    }
-                    if (!existing) {
-                        page.querySelector('.osdTimeText')?.after(
-                            channel.CrtInVideo ? '' : el('button', {
-                                type: 'button', className: 'btnNostalgiaCrt autoSize paper-icon-button-light', title: 'Imagen CRT', 'aria-label': 'Imagen CRT', onclick: toggleCrtPanel
-                            }, 'CRT'),
-                            el('button', {
-                                type: 'button', className: 'btnNostalgiaGuide autoSize paper-icon-button-light', title: 'Horarios (G)', 'aria-label': 'Horarios', onclick: open
-                            }, el('span', { className: 'xlargePaperIconButton material-icons calendar_view_day', 'aria-hidden': 'true' })));
-                    }
-                    if (!channel.CrtInVideo) drawCrt();
+                    const title = channel ? null : { id: item.SeriesId || item.Id, name: item.SeriesName || item.Name };
+                    if (title?.id !== crtTitle?.id) closeCrt();
+                    useCrtOf(title);
+                    showStation(channel);
+                    const offer = (name, wanted, create) => {
+                        const existing = page.querySelector(`.${name}`);
+                        if (!wanted) existing?.remove();
+                        else if (!existing) page.querySelector('.osdTimeText')?.after(create());
+                    };
+                    offer('btnNostalgiaGuide', channel, () => playerButton('btnNostalgiaGuide', 'Horarios (G)', open,
+                        el('span', { className: 'xlargePaperIconButton material-icons calendar_view_day', 'aria-hidden': 'true' })));
+                    offer('btnNostalgiaCrt', !channel?.CrtInVideo, () => playerButton('btnNostalgiaCrt', 'Imagen CRT', toggleCrtPanel, 'CRT'));
+                    if (channel?.CrtInVideo) document.querySelector('#ntvCrt')?.remove();
+                    else drawCrt();
                     return;
                 }
             } catch (error) {
@@ -620,6 +680,93 @@
                 if ([401, 403].includes(error?.status)) return;
             }
             await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+    }
+
+    // 24 hours of one series, from its page.
+    let day24 = null;
+
+    async function offerOnSeries(page) {
+        const id = new URLSearchParams(location.hash.split('?')[1]).get('id');
+        page.querySelector('.btnNostalgiaDay')?.remove();
+        if (!id || !window.ApiClient) return;
+        const series = await ApiClient.getItem(ApiClient.getCurrentUserId(), id).catch(() => null);
+        if (series?.Type !== 'Series' || page.querySelector('.btnNostalgiaDay') || !location.hash.includes(id)) return;
+        page.querySelector('.mainDetailButtons .btnShuffle')?.after(el('button', {
+            type: 'button', className: 'button-flat detailButton emby-button btnNostalgiaDay', title: '24 horas de esta serie', 'aria-label': '24 horas de esta serie',
+            onclick: () => askDay(series)
+        }, el('div', { className: 'detailButton-content' }, el('span', { className: 'material-icons detailButton-icon live_tv', 'aria-hidden': 'true' }))));
+    }
+
+    async function askDay(series) {
+        const user = await ApiClient.getCurrentUser().catch(() => null);
+        if (day24) return;
+        const status = el('p', { role: 'status' });
+        const choice = (name, title, text, start) => el('button', {
+            type: 'button', className: 'ntv-choice', onclick: async () => {
+                const buttons = [...dialog.querySelectorAll('.ntv-choice')];
+                buttons.forEach(button => { button.disabled = true; });
+                try { await start(status, () => day24 === dialog); } catch (error) {
+                    status.textContent = error?.status === 404 ? 'Esta serie no tiene episodios que se puedan reproducir.'
+                        : error?.status === 403 ? 'Tu usuario no tiene permiso para esto.' : 'No se pudo empezar. Inténtalo otra vez.';
+                }
+                buttons.forEach(button => { button.disabled = false; });
+            }
+        }, icon(name), el('span', {}, el('b', {}, title), el('small', {}, text)));
+        const post = kind => ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl(`NostalgiaTV/Series/${series.Id}/${kind}`), dataType: 'json' });
+        const mayOpen = user?.Policy?.IsAdministrator || (user?.Policy?.EnableLiveTvAccess && user.Policy.EnableLiveTvManagement);
+        const dialog = day24 = el('dialog', {
+            id: 'ntvDay', 'aria-labelledby': 'ntvDayTitle',
+            oncancel: closeDay,
+            onclick: event => { if (event.target === dialog) closeDay(); }
+        },
+            el('header', {}, el('h2', { id: 'ntvDayTitle' }, `24 horas de ${series.Name}`),
+                el('button', { type: 'button', title: 'Cerrar (Esc)', 'aria-label': 'Cerrar', onclick: closeDay }, icon('close'))),
+            choice('shuffle', 'Cola de episodios', 'Mezclados y sin repetir, solo para ti. Puedes pausar y saltar.', async () => {
+                await post('Queue');
+                closeDay();
+            }),
+            mayOpen ? choice('live_tv', 'Canal en vivo', 'Aparece en TV en vivo durante 24 horas, con horarios, para todos y también en Android TV.', async (status, waiting) => {
+                status.textContent = 'Preparando el canal…';
+                const { Id } = await post('Channel');
+                // It can be tuned once Jellyfin has read the channels again.
+                for (let attempt = 0; attempt < 60 && waiting(); attempt++) {
+                    const now = Date.now();
+                    const itemId = (await fetchGuide(now, now + MINUTE)).find(row => row.Id === Id)?.ItemId;
+                    if (itemId) {
+                        await playChannel(itemId);
+                        closeDay();
+                        return;
+                    }
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                }
+                status.textContent = 'El canal ya está creado. Aparecerá en TV en vivo cuando Jellyfin termine de actualizar la guía.';
+            }) : null,
+            status);
+        document.body.append(dialog);
+        dialog.showModal();
+        dialog.querySelector('.ntv-choice').focus();
+    }
+
+    function closeDay() {
+        // Closing gives the focus back. Its own event for that arrives too late.
+        const dialog = day24;
+        day24 = null;
+        dialog?.close();
+        dialog?.remove();
+    }
+
+    /** The keys belong to the dialog: up and down change button, so that remotes work. */
+    function onDayKey(event) {
+        event.stopImmediatePropagation();
+        if (event.key === 'GoBack' || event.key === 'Backspace' || [461, 10009].includes(event.keyCode)) {
+            event.preventDefault();
+            closeDay();
+        } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            event.preventDefault();
+            const buttons = [...day24.querySelectorAll('button:enabled')];
+            const next = buttons.indexOf(document.activeElement) + (event.key === 'ArrowUp' ? -1 : 1);
+            buttons[Math.min(Math.max(next, 0), buttons.length - 1)]?.focus();
         }
     }
 
@@ -637,7 +784,21 @@
     // Also happens when the zoom changes or the window goes to another screen.
     window.addEventListener('resize', () => { if (document.querySelector('#ntvCrt')) drawCrt(); });
     // Not every page announces that it is hidden, but all announce that they are shown.
-    ['viewhide', 'viewshow'].forEach(name => document.addEventListener(name, () => { close(); closeCrt(); }));
-    document.addEventListener('viewshow', event => { if (event.target.id === 'videoOsdPage') offerInPlayer(event.target); });
+    ['viewhide', 'viewshow'].forEach(name => document.addEventListener(name, () => { close(); closeCrt(); closeDay(); showStation(null); }));
+    document.addEventListener('viewshow', event => {
+        if (event.target.id === 'videoOsdPage') offerInPlayer(event.target);
+        if (event.target.id === 'itemDetailPage') offerOnSeries(event.target);
+    });
+    // The next video of a queue does not show the page again. Its shape is known now; what it is, once the player has reported it.
+    let nextVideo;
+    document.addEventListener('loadedmetadata', event => {
+        if (!event.target.closest?.('.videoPlayerContainer')) return;
+        if (document.querySelector('#ntvCrt')) drawCrt();
+        clearTimeout(nextVideo);
+        nextVideo = setTimeout(() => {
+            const page = document.querySelector('#videoOsdPage:not(.hide)');
+            if (page) offerInPlayer(page);
+        }, 3000);
+    }, true);
     window.NostalgiaTV = { openGuide: open };
 })();

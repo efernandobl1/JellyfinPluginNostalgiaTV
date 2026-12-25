@@ -72,7 +72,7 @@ public sealed class PlayerMenuFilter(PlayerMenu menu, ILibraryManager libraryMan
     private bool IsOurs(Guid? itemId) =>
         itemId is { } id && id != Guid.Empty
         && libraryManager.GetItemById(id) is LiveTvChannel channel
-        && Plugin.Instance.Configuration.Channels.Any(item => NostalgiaLiveTvService.ChannelKey(item.Id) == channel.ExternalId);
+        && NostalgiaLiveTvService.IsOurs(channel);
 
     /// <summary>
     /// The same values may come in the address or in the body, whose class belongs to the server and is not in its

@@ -20,6 +20,8 @@ public sealed class ScheduleService(ChannelCatalog library, IApplicationPaths pa
     /// <summary>Programs in a range. Rebuilds what has not aired yet if the channel or its library changed.</summary>
     public IReadOnlyList<ScheduledProgram> GetPrograms(ChannelConfiguration channel, DateTime fromUtc, DateTime toUtc)
     {
+        // Whoever is still watching a temporary channel does not see it stop, but it announces nothing beyond its end.
+        toUtc = channel.ExpiresUtc is { } end && end < toUtc ? end : toUtc;
         lock (_lock)
         {
             return Update(channel, toUtc, rebuild: false).Programs

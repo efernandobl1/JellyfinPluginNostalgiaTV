@@ -66,6 +66,43 @@ Cómo se decide qué sigue:
 La programación se conserva al reiniciar. Si cambian el canal o la biblioteca, se rehace lo que aún no ha salido
 cuando Jellyfin actualiza la guía: al guardar la configuración o en su tarea diaria.
 
+**Se ve el canal, no solo el programa.** "Transmitiendo ahora" muestra el logo y el nombre del canal, y debajo lo que emite, en
+todas las apps. El reproductor web los muestra junto al título. Un canal sin logo conserva la imagen del programa.
+
+**Cuenta como visto.** Al ver el 80 % de un episodio o película en un canal, queda visto en la biblioteca de esa persona,
+con cualquier app. Suma aunque cambies de canal y vuelvas, y descuenta las pausas. Ojo: "A continuación" pasa a seguir desde
+ese episodio. Se apaga en **Ajustes generales**.
+
+## 24 horas de una serie
+
+En la web, la página de cada serie tiene un botón con forma de televisor, junto al de reproducción aleatoria:
+
+- **Cola de episodios:** 24 horas de episodios mezclados y sin repetir, en tu reproductor. Se puede pausar y saltar. Tiene como
+  máximo 200 episodios, y dura menos si la serie es más corta. No incluye especiales.
+- **Canal en vivo:** crea un canal solo de esa serie, con horarios, que todos ven en TV en vivo, también en Android TV.
+  Desaparece a las 24 horas, cuando nadie lo mira; pulsar otra vez el botón las renueva. Lo pueden crear los administradores y
+  quien tenga permiso para administrar la TV en vivo. En la página del plugin se puede conservar.
+
+## Episodios dobles
+
+Muchas caricaturas traen varias historias por episodio, y Jellyfin muestra solo el título de una. Con **Completar los episodios
+dobles** (en Ajustes generales, apagado de fábrica) se leen del nombre del archivo al escanear la biblioteca:
+
+| Archivo | Título |
+| --- | --- |
+| `Serie.S01E02.Bubblestand._.Ripped.Pants.1080p.mkv` | Bubblestand / Ripped Pants |
+| `01 El Gran Problema - El Video Juego.mkv` | El Gran Problema / El Video Juego |
+| `S01E02A.mkv` y `S01E02B.mkv`, o `2A` y `2B` | Burbujas (A) y Pantalones rotos (B) |
+
+- Separan títulos ` - `, ` _ `, ` / `, ` + `, ` , ` (con espacio antes) y `;`. "Parte 2" no cuenta como otro título.
+- Si el título de Jellyfin ya nombra todas las historias, se queda. Para que no toque uno, bloquea el campo del título.
+- También numera los archivos como `01 Título` en carpetas `Temporada 1` o `S01`, que Jellyfin deja sin número, y vuelve a buscar
+  sus datos.
+- Las bases en línea suelen numerar cada historia: el segundo archivo de Bob Esponja no es el episodio 2, sino el 4 y el 5. El
+  plugin compara los títulos de la temporada, en tu idioma y en inglés, y corrige número, títulos, descripción e imagen. Si no
+  puede ubicar todos los archivos de la temporada sin dudas, deja los números como están, y descripción e imagen pueden no coincidir.
+- Un archivo con varias historias sigue siendo un solo episodio: Jellyfin no puede dividirlo sin cortar el video.
+
 ## Horarios sobre el video
 
 Mientras ves un canal en la web, el botón de horarios (o la tecla `G`) muestra la programación de 7 días encima del
@@ -77,7 +114,11 @@ También funciona con flechas, para controles remotos.
 
 El botón **CRT** del reproductor imita un televisor de tubo: líneas con intensidad y separación ajustables, curvatura,
 bordes oscuros y animación. Trae tres estilos listos: Suave, Normal y Fuerte. La separación va de 1 a 5; en 1 las líneas
-están lo más juntas posible, una oscura y una clara. De fábrica vienen al 20 % y con separación 1. Solo se aplica a estos canales, y cada navegador recuerda sus ajustes.
+están lo más juntas posible, una oscura y una clara. De fábrica vienen al 20 % y con separación 1. Cada navegador recuerda sus ajustes.
+
+También está en cualquier serie o película, apagado hasta que lo enciendas. Cada serie guarda el suyo, aparte del de los canales.
+Fuera de los canales solo funciona en la web: las demás apps reciben el archivo original, sin nada dibujado. Para verla
+con CRT en Android TV, crea su canal de 24 horas.
 
 ## Android TV, móvil y otras apps
 

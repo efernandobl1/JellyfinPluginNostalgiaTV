@@ -107,6 +107,19 @@ public sealed class ScheduleServiceTests : IDisposable
     }
 
     [Fact]
+    public void A_temporary_channel_announces_nothing_after_its_end_but_goes_on()
+    {
+        AddSeries(100);
+        _channel.ExpiresUtc = _now.AddHours(6);
+        var service = CreateService();
+
+        var programs = service.GetPrograms(_channel, _now, _now.AddDays(2));
+
+        Assert.InRange(programs[^1].EndUtc, _now.AddHours(6), _now.AddHours(7));
+        Assert.NotNull(service.GetProgramAt(_channel, _now.AddHours(8)));
+    }
+
+    [Fact]
     public void Nothing_is_replaced_when_no_file_can_be_read()
     {
         AddSeries(50);

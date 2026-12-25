@@ -97,7 +97,7 @@ public sealed partial class LibraryMatcher(ILibraryManager libraryManager)
         libraryManager.GetItemList(new InternalItemsQuery { IncludeItemTypes = [kind], IsVirtualItem = false, Recursive = true });
 
     /// <summary>Ignores case, accents, punctuation and a trailing year: "Pokémon (1997)" equals "pokemon".</summary>
-    private static string Normalize(string? title) =>
+    internal static string Normalize(string? title) =>
         string.Concat(WithoutAccents(title).Where(char.IsLetterOrDigit)).ToUpperInvariant();
 
     /// <summary>The same, word by word and without a leading article.</summary>

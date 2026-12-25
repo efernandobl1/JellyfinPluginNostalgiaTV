@@ -55,6 +55,7 @@ public sealed partial class ChannelPackager(LibraryMatcher matcher, ScheduleServ
             channel.Schedule = ScheduleOf(channel);
             channel.Id = Guid.Empty;
             channel.Origin = null;
+            channel.ExpiresUtc = null;
             channel.Logo = ChannelLogo.ToPortable(channel.Logo);
             foreach (var source in SourcesOf(channel))
             {
@@ -93,6 +94,7 @@ public sealed partial class ChannelPackager(LibraryMatcher matcher, ScheduleServ
         {
             channel.Id = Guid.NewGuid();
             channel.Origin = null; // Whoever wrote the file does not choose from where it is updated.
+            channel.ExpiresUtc = null;
             channel.Name = Clean(channel.Name) ?? "Canal importado";
             channel.AudioPreference = Clean(channel.AudioPreference) ?? string.Empty;
             // Never a path: it would let the file read images of this server.

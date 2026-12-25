@@ -24,11 +24,19 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<ScheduleService>();
         serviceCollection.AddSingleton<PlayerMenu>();
         serviceCollection.AddSingleton<PlayerMenuFilter>();
-        serviceCollection.Configure<MvcOptions>(options => options.Filters.AddService<PlayerMenuFilter>());
+        serviceCollection.AddSingleton<OnNowFilter>();
+        serviceCollection.Configure<MvcOptions>(options =>
+        {
+            options.Filters.AddService<PlayerMenuFilter>();
+            options.Filters.AddService<OnNowFilter>();
+        });
         serviceCollection.AddSingleton<ChannelStreamFactory>();
         serviceCollection.AddSingleton<ILiveTvService, NostalgiaLiveTvService>();
         serviceCollection.AddSingleton<IStartupFilter, WebClientExtension>();
         serviceCollection.AddSingleton<GuideRefresher>();
         serviceCollection.AddHostedService(provider => provider.GetRequiredService<GuideRefresher>());
+        serviceCollection.AddSingleton<TemporaryChannels>();
+        serviceCollection.AddHostedService(provider => provider.GetRequiredService<TemporaryChannels>());
+        serviceCollection.AddHostedService<WatchTracker>();
     }
 }
